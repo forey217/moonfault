@@ -91,6 +91,24 @@ test('nested MEF operators and multiple top selection preserve Boolean semantics
   for(const [top,p] of [['xorTop',.38],['implyTop',.86],['iffTop',.62],['nandTop',.94],['norTop',.56],['exactTop',.38],['voteTop',.44]]) close(result({xml,top}).probability,p);
 });
 
+test('implicit basic events share identity and require supplied probabilities', () => {
+  const xml = `<opsa-mef><define-fault-tree name="Plant">
+    <define-gate name="top"><or><gate name="Line.trip"/><basic-event name="supply"/></or></define-gate>
+    <define-component name="Line">
+      <define-gate name="trip"><event name="supply"/></define-gate>
+    </define-component>
+  </define-fault-tree></opsa-mef>`;
+  assert.deepEqual(result({xml, command:'mef_inspect'}).missing_probabilities, ['supply']);
+  assert.match(run({xml}).error, /missing probability for supply/);
+  const bound = {probabilities:{supply:.02}};
+  const report = result({xml, ...bound});
+  close(report.probability, .02);
+  assert.deepEqual(terms(report.prime_implicants), ['+supply']);
+  assert.deepEqual(result({xml: result({xml, command:'mef_export'}), ...bound}), report);
+  assert.match(run({xml: xml.replace('<event name="supply"/>', '<basic-event name="Line.typo"/>')}).error,
+    /unknown or out-of-scope reference/);
+});
+
 test('invalid XML semantics and unsafe XML constructs return diagnostics', () => {
   const envelope=(logic, data='')=>`<opsa-mef><define-fault-tree name="T">${logic}</define-fault-tree>${data}</opsa-mef>`;
   const gate=s=>`<define-gate name="top">${s}</define-gate>`;

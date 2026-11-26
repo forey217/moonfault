@@ -12,6 +12,7 @@ priv struct MefTable {
   declarations : Map[String, Declaration]
   public_names : Map[String, String]
   occupied : Map[String, Bool]
+  implicit_basics : Map[String, Declaration]
   mission_hours : Double?
 }
 
@@ -167,8 +168,28 @@ fn MefTable::read_reference(
   expected : String,
 ) -> Declaration raise FaultError {
   let name = n.require("name").trim().to_owned()
-  guard self.resolve(scope, name) is Some(d) else {
-    raise n.error("unknown or out-of-scope reference " + name)
+  let d = match self.resolve(scope, name) {
+    Some(d) => d
+    None if (expected == "" || expected == "basic-event") &&
+      !name.contains(".") &&
+      !self.occupied.contains(qualify(scope, name)) &&
+      !self.occupied.contains(name) =>
+      match self.implicit_basics.get(name) {
+        Some(d) => d
+        None => {
+          validate_mef_name(name)
+          let implied = {
+            path: name,
+            scope: "",
+            category: "basic-event",
+            body: [],
+            source: n,
+          }
+          self.implicit_basics[name] = implied
+          implied
+        }
+      }
+    None => raise n.error("unknown or out-of-scope reference " + name)
   }
   guard expected == "" || expected == d.category else {
     raise n.error(
@@ -352,6 +373,7 @@ fn read_mef(
     declarations: Map([]),
     public_names: Map([]),
     occupied: Map([]),
+    implicit_basics: Map([]),
     mission_hours,
   }
   for node in xml.content() {
@@ -428,6 +450,9 @@ fn read_mef(
       _ => ignore(t.parameter(d, values, active, 0))
     }
   }
+  for id, _ in t.implicit_basics {
+    basics.push({ id, probability: None, })
+  }
   guard !gates.is_empty() else { raise xml.error("no defined static gates") }
   // A placeholder is used only to validate topology, never as a numerical result.
   let check_events = basics.map(b => Event::{
@@ -449,7 +474,9 @@ pub fn MefDocument::top_events(self : MefDocument) -> Array[String] {
 
 ///|
 pub fn MefDocument::missing_probabilities(self : MefDocument) -> Array[String] {
-  self.basics.filter(b => b.probability is None).map(b => b.id)
+  let ids = self.basics.filter(b => b.probability is None).map(b => b.id)
+  ids.sort()
+  ids
 }
 
 ///|
