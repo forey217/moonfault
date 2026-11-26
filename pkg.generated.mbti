@@ -135,6 +135,7 @@ pub struct MefDocument {
 }
 pub fn MefDocument::compile(Self, String, Map[String, Double], Array[String]) -> Tree raise FaultError
 pub fn MefDocument::missing_probabilities(Self) -> Array[String]
+pub fn MefDocument::prime_implicants(Self, String, Array[String], Int) -> Array[Array[Literal]] raise FaultError
 pub fn MefDocument::to_xml(Self) -> String raise FaultError
 pub fn MefDocument::top_events(Self) -> Array[String]
 

@@ -179,11 +179,14 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
           ("missing_probabilities", @json.to_json(doc.missing_probabilities())),
         ])
       }
-      doc.compile(
-        txt(o.get("top").unwrap_or(Json::string(""))),
-        prob_map(o.get("probabilities").unwrap_or(jo([]))),
-        order,
-      )
+      let top = txt(o.get("top").unwrap_or(Json::string("")))
+      let probabilities = prob_map(o.get("probabilities").unwrap_or(jo([])))
+      if command == "prime_implicants" {
+        doc.validate_probabilities(probabilities)
+        doc.compile_qualitative(top, order)
+      } else {
+        doc.compile(top, probabilities, order)
+      }
     }
     None => {
       guard !o.contains("mission_hours") else {

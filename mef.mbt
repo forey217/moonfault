@@ -480,13 +480,11 @@ pub fn MefDocument::missing_probabilities(self : MefDocument) -> Array[String] {
 }
 
 ///|
-pub fn MefDocument::compile(
+fn MefDocument::select_top(
   self : MefDocument,
   top : String,
-  probabilities : Map[String, Double],
-  order : Array[String],
-) -> Tree raise FaultError {
-  let chosen = if top == "" {
+) -> String raise FaultError {
+  if top == "" {
     guard self.tops.length() == 1 else {
       raise Invalid(
         "MEF has multiple top gates; select one of " + self.tops.join(", "),
@@ -503,12 +501,30 @@ pub fn MefDocument::compile(
     }
     matches[0].id
   }
+}
+
+///|
+fn MefDocument::validate_probabilities(
+  self : MefDocument,
+  probabilities : Map[String, Double],
+) -> Unit raise FaultError {
   for id, p in probabilities {
     guard self.basics.any(b => b.id == id) else {
       raise Invalid("unknown MEF basic event probability: " + id)
     }
     valid_probability(p)
   }
+}
+
+///|
+pub fn MefDocument::compile(
+  self : MefDocument,
+  top : String,
+  probabilities : Map[String, Double],
+  order : Array[String],
+) -> Tree raise FaultError {
+  let chosen = self.select_top(top)
+  self.validate_probabilities(probabilities)
   let events = self.basics.map(b => {
     let probability = match probabilities.get(b.id) {
       Some(p) => Some(p)
@@ -523,6 +539,32 @@ pub fn MefDocument::compile(
     { events, houses: self.houses, gates: self.gates, top: chosen, },
     order,
   )
+}
+
+///|
+fn MefDocument::compile_qualitative(
+  self : MefDocument,
+  top : String,
+  order : Array[String],
+) -> Tree raise FaultError {
+  let chosen = self.select_top(top)
+  // The Boolean compiler needs event slots. Qualitative callers never read their weights.
+  let events = self.basics.map(b => Event::{ id: b.id, probability: 0.0, })
+  compile_logic(
+    { events, houses: self.houses, gates: self.gates, top: chosen, },
+    order,
+  )
+}
+
+///|
+/// Enumerates signed prime implicants without binding basic-event probabilities.
+pub fn MefDocument::prime_implicants(
+  self : MefDocument,
+  top : String,
+  order : Array[String],
+  budget : Int32,
+) -> Array[Array[Literal]] raise FaultError {
+  self.compile_qualitative(top, order).prime_implicants(budget)
 }
 
 ///|

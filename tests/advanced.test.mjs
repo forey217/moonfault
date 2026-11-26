@@ -109,6 +109,18 @@ test('implicit basic events share identity and require supplied probabilities', 
     /unknown or out-of-scope reference/);
 });
 
+test('MEF prime implicants work without probabilities and retain signed literals', () => {
+  const xml = `<opsa-mef><define-fault-tree name="System">
+    <define-gate name="top"><xor><basic-event name="a"/><basic-event name="b"/></xor></define-gate>
+  </define-fault-tree></opsa-mef>`;
+  const request = {xml, command:'prime_implicants', top:'System.top', order:['b','a']};
+  assert.deepEqual(terms(result(request)), ['+a,-b','+b,-a']);
+  assert.deepEqual(result({...request, probabilities:{a:.2}}), result(request));
+  assert.equal(run({...request, max_prime_implicants:1}).code, 'limit');
+  assert.match(run({...request, probabilities:{missing:.2}}).error, /unknown MEF basic event/);
+  assert.match(run({xml, command:'probability'}).error, /missing probability/);
+});
+
 test('invalid XML semantics and unsafe XML constructs return diagnostics', () => {
   const envelope=(logic, data='')=>`<opsa-mef><define-fault-tree name="T">${logic}</define-fault-tree>${data}</opsa-mef>`;
   const gate=s=>`<define-gate name="top">${s}</define-gate>`;
