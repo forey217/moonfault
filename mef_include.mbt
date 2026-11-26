@@ -3,6 +3,7 @@ priv struct MefSources {
   files : Map[String, String]
   active : Array[String]
   loaded : Map[String, Bool]
+  budget : XmlBudget
 }
 
 ///|
@@ -44,7 +45,7 @@ fn MefSources::read(
   guard self.files.get(path) is Some(source) else {
     raise Invalid("missing MEF source: " + path)
   }
-  let xml = parse_xml(source, file=path) catch {
+  let xml = parse_xml(source, file=path, budget=self.budget) catch {
     Invalid(message) => raise Invalid(path + ": " + message)
     Limit(message) => raise Limit(path + ": " + message)
   }
@@ -102,7 +103,12 @@ pub fn import_mef_files(
     }
     files[key] = source
   }
-  let state : MefSources = { files, active: [], loaded: Map([]), }
+  let state : MefSources = {
+    files,
+    active: [],
+    loaded: Map([]),
+    budget: { nodes: 0, },
+  }
   let path = mef_path(entry)
   let xml = state.read(path)
   let children = xml.children.filter(n => {

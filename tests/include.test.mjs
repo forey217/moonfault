@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { run_json } from '../_build/host/engine.mjs';
 
 const sample = new URL('../examples/mef/multi-file/', import.meta.url);
@@ -43,4 +45,21 @@ test('invalid file composition returns an actionable diagnostic', () => {
   assert.match(imported(xml, {...files, 'common.xml': '<broken/>'}).error, /common.xml:\d+.*expected opsa-mef/);
   const tooMany = Object.fromEntries(Array.from({length: 64}, (_, index) => [`file-${index}.xml`, '<opsa-mef/>']));
   assert.equal(imported(xml, tooMany).code, 'limit');
+  const wide = '<opsa-mef>' + '<placeholder/>'.repeat(10000) + '</opsa-mef>';
+  const combined = imported('<opsa-mef><include file="a.xml"/><include file="b.xml"/></opsa-mef>',
+    {'a.xml': wide, 'b.xml': wide});
+  assert.equal(combined.code, 'limit');
+  assert.match(combined.error, /20000 elements/);
+});
+
+test('CLI accepts explicit include files relative to the model, including from another directory', () => {
+  const cli = fileURLToPath(new URL('../scripts/cli.mjs', import.meta.url));
+  const entry = fileURLToPath(new URL('main.xml', sample));
+  const execution = spawnSync(process.execPath, [cli, 'mef-analyze', entry, '--mission-hours', '100',
+    '--include', 'equipment/pump.xml', '--include', 'common.xml'], {
+    cwd: fileURLToPath(new URL('..', sample)), encoding: 'utf8', timeout: 30000,
+  });
+  assert.ifError(execution.error);
+  assert.equal(execution.status, 0, execution.stderr || execution.stdout);
+  assert.deepEqual(JSON.parse(execution.stdout), call(input));
 });

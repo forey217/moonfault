@@ -5,6 +5,8 @@ The MoonBit `run_json` API and compiled JS export accept the same JSON input. Ch
 - `model`: `{events:[{id,probability}], houses?:[{id,value}], gates:[...], top}`. Gates are `{id,kind,inputs}` (legacy) or `{id,formula}`. A formula is an ID string, a Boolean, or `{kind,args:[...]}`. Operators: and/or/not/xor/iff/imply/nand/nor/vote/atleast/cardinality. Use `threshold` for vote/atleast, `min` and `max` for cardinality.
 - `xml`: an Open-PSA MEF document string. Optional `top` selects a qualified gate ID or unique short name. `probabilities` binds explicit probabilities to MEF basic-event IDs. Use the full dotted ID for scoped events.
 
+For the development snapshot, `mission_hours` supplies a finite, nonnegative duration when an XML expression uses `system-mission-time`. A split model supplies `entry` as the relative path of `xml` and `files` as an object keyed by relative paths for the other XML documents. MoonBit callers can use `import_mef_files(entry, sources, mission_hours=100.0)`, where `sources` includes the entry XML as well. The core reads only the supplied strings. It rejects missing files, cycles, absolute paths and paths that escape the source root. Limits are 64 supplied sources, 1,000,000 UTF-16 units across those sources and 20,000 parsed elements combined.
+
 Optional `order`, `overrides`, `forced` are defined in [contract.md](contract.md). `max_prime_implicants` bounds qualitative enumeration (default 5000; old alias `max_cut_sets`). JSON input is limited to 3,000,000 UTF-16 units, XML to 1,000,000.
 
 | Command | Result |
@@ -23,4 +25,7 @@ node scripts/cli.mjs request.json
 node scripts/cli.mjs mef-inspect examples/mef/scoped-switch.xml
 node scripts/cli.mjs mef-analyze examples/mef/scoped-switch.xml --top Network.top
 node scripts/cli.mjs mef-export examples/mef/scoped-switch.xml --out normalized.xml
+node scripts/cli.mjs mef-analyze examples/mef/multi-file/main.xml --mission-hours 100 --include equipment/pump.xml --include common.xml
 ```
+
+The repeatable `--include` options name files to read relative to the entry file's directory. Within XML, each `include` path is relative to its referring file. Stdin XML supports `--mission-hours`. Use the JSON form above to supply multiple documents through stdin.

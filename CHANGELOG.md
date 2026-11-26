@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Evaluate the same MEF model at different mission durations through the MoonBit API, JSON and CLI.
+- Convert explicit time and rate units at parameter references and retain symbolic expressions in XML output.
+- Compose static MEF models from supplied XML files, diagnose include errors and export a standalone XML document.
+- Verify the multi-file pump station through the public MoonBit API, the CLI and a closed-form probability comparison.
+
 ## 0.3.0 — 2026-11-14
 
 - Implement 27 MEF numerical operations, Boolean comparisons and lazy conditional expressions; validate syntax, references and cycles in all branches.

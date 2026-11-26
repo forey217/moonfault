@@ -9,6 +9,11 @@ priv struct XmlNode {
 }
 
 ///|
+priv struct XmlBudget {
+  mut nodes : Int32
+}
+
+///|
 fn XmlNode::get(self : XmlNode, key : String) -> String? {
   for (k, v) in self.attributes {
     if k == key {
@@ -79,7 +84,11 @@ fn xml_node(e : @xml.XmlElement, line : Int32, file : String?) -> XmlNode {
 }
 
 ///|
-fn parse_xml(source : String, file? : String) -> XmlNode raise FaultError {
+fn parse_xml(
+  source : String,
+  file? : String,
+  budget~ : XmlBudget = { nodes: 0, },
+) -> XmlNode raise FaultError {
   guard source.length() <= 1000000 else {
     raise Limit("MEF XML exceeds 1000000 UTF-16 units")
   }
@@ -97,7 +106,6 @@ fn parse_xml(source : String, file? : String) -> XmlNode raise FaultError {
   }
   let stack : Array[XmlNode] = []
   let mut root : XmlNode? = None
-  let mut nodes = 0
   let reader = @xml.Reader::from_string(source)
   fn attach(n : XmlNode) -> Unit raise FaultError {
     if stack.length() > 0 {
@@ -113,7 +121,7 @@ fn parse_xml(source : String, file? : String) -> XmlNode raise FaultError {
     }
     match event.kind {
       Start(e) => {
-        nodes = nodes + 1
+        budget.nodes += 1
         guard stack.length() < 128 else {
           raise Limit("MEF XML depth exceeds 128")
         }
@@ -122,7 +130,7 @@ fn parse_xml(source : String, file? : String) -> XmlNode raise FaultError {
         stack.push(n)
       }
       Empty(e) => {
-        nodes = nodes + 1
+        budget.nodes += 1
         attach(xml_node(e, event.span.start.line, file))
       }
       End(_) => ignore(stack.pop())
@@ -142,7 +150,9 @@ fn parse_xml(source : String, file? : String) -> XmlNode raise FaultError {
       Eof => break
       _ => ()
     }
-    guard nodes <= 20000 else { raise Limit("MEF XML exceeds 20000 elements") }
+    guard budget.nodes <= 20000 else {
+      raise Limit("MEF XML exceeds 20000 elements")
+    }
   }
   guard stack.is_empty() && root is Some(root) else {
     raise Invalid("missing or unclosed MEF root")

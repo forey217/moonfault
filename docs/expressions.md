@@ -1,4 +1,4 @@
-# MEF expressions in 0.3.0
+# MEF expressions
 
 Reference: [MEF 2.0 stochastic layer, sections 5.2 and 5.3](https://open-psa.github.io/mef/mef/stochastic_layer.html). These operations are evaluated when importing a document; the resulting probabilities feed the existing static Boolean analysis. This is not event-tree execution, distribution sampling, a time-series solver or full stochastic-layer conformance.
 
@@ -19,7 +19,15 @@ Values use binary64, retaining the 0.2.0 convention that Boolean values map to 0
 
 Integer literals accept a sign and decimal digits, including values beyond Int32, and reject values outside the exact binary64 integer range. Float literals, evaluated operands and arithmetic fold intermediates must be finite. Division/modulo by zero and invalid function domains return an error. `mod` uses the signed remainder convention (the sign follows the dividend). Mean scales operands before summation to avoid unnecessary overflow. Ordinary rounding, underflow and cancellation still apply; no arbitrary precision is claimed.
 
-Rates and times in the three built-ins must be nonnegative; GLM's initial probability is in [0,1], Weibull scale and shape are strictly positive. Arguments must use mutually consistent units supplied by the caller. `system-mission-time`, dimensioned parameter units and reference-unit conversion are not yet supported. The example names its explicit duration parameter but does not implement the standard mission-time context.
+Rates and times in the three built-ins must be nonnegative. GLM's initial probability is in [0,1], and Weibull scale and shape are strictly positive. The published 0.3.0 package takes explicit scalar arguments.
+
+## Mission time and units in development
+
+Supply a finite, nonnegative duration in hours with `import_mef_at(source, hours)`, the JSON field `mission_hours`, or the CLI option `--mission-hours N`. An evaluated `<system-mission-time/>` requires this value. It defaults to the unit `hours` and can return `years`. XML export preserves the symbolic expression, so each reimport can use a different duration.
+
+Parameter values are interpreted in their declared unit. A reference with no unit reads that value as declared. A reference can explicitly convert between `hours` and `years`, or between `hours-1`, `years-1` and `fit`. MoonFault uses a 365-day year (8,760 hours) and one FIT as 10⁻⁹ failures per hour. The scalar categories `bool`, `int`, `float` and `demands` require the same declared and requested unit. A parameter without a declared unit defaults to `float`. Incompatible or unknown units fail validation even in unselected branches. Conversion overflow returns a numerical error.
+
+Arithmetic and lifetime built-ins continue to evaluate scalar operands. Provide mutually consistent units explicitly, such as hourly failure and repair rates with a duration in hours. Automatic inference, conversion between unrelated dimensions and phase-dependent mission context remain outside this implementation. See [MEF stochastic layer §5.2–5.3](https://open-psa.github.io/mef/mef/stochastic_layer.html).
 
 Exponential uses `-expm1(-rate*time)` to retain small probabilities. GLM uses a stable mixture of the initial and equilibrium probabilities, handles zero rates, and avoids overflowing the rate ratio. Weibull returns zero at/before its nonnegative shift; logarithmic scaling handles overflow/underflow of the time/scale ratio. Saturated exposure yields probability one rather than a nonfinite error. These are single-time probability evaluations, not dynamic gates or repair histories.
 
