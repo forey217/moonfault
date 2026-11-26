@@ -113,12 +113,7 @@ fn MefTable::collect(
       },
     )
     if category == "parameter" {
-      let unit = node.get("unit").unwrap_or("float")
-      guard ["float", "int", "bool"].contains(unit) else {
-        raise node.error(
-          "dimensioned parameters are outside the static probability profile",
-        )
-      }
+      ignore(mef_unit(node, node.get("unit").unwrap_or("float")))
     }
     let name = node.require("name").trim().to_owned()
     validate_mef_name(name)

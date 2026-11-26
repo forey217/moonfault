@@ -39,7 +39,25 @@ test('mission time reaches parameters and remains symbolic in XML exports', () =
   for (const hours of [0, 1e-10, 100, 1000]) {
     close(analyze(exported.result, hours).result, -Math.expm1(-.01 * hours));
   }
-  assert.match(analyze(doc(op('ite', b(true), f(.2), '<system-mission-time unit="bool"/>')), 100).error, /mission time unit/);
+  assert.match(analyze(doc(op('ite', b(true), f(.2), '<system-mission-time unit="bool"/>')), 100).error, /incompatible MEF units/);
+});
+
+test('compatible declared units convert at each reference without changing cached values', () => {
+  const annualRate = '<define-parameter name="annual" unit="years-1"><float value="0.876"/></define-parameter>';
+  const fitRate = '<define-parameter name="fit_rate" unit="fit"><float value="100000"/></define-parameter>';
+  const ref = (name, unit) => `<parameter name="${name}" unit="${unit}"/>`;
+  const hours = '<system-mission-time/>';
+  const years = '<system-mission-time unit="years"/>';
+  for (const [rate, time] of [[ref('annual', 'hours-1'), hours], [param('annual'), years], [ref('fit_rate', 'hours-1'), hours]]) {
+    const result = call({xml: doc(op('exponential', rate, time), annualRate + fitRate), mission_hours: 100, command: 'probability'});
+    assert.equal(result.ok, true, JSON.stringify(result));
+    close(result.result, -Math.expm1(-.01));
+  }
+  close(probability(op('div', ref('annual', 'hours-1'), param('annual')), annualRate), 1 / 8760);
+  assert.match(call({xml: doc(ref('annual', 'years'), annualRate)}).error, /incompatible MEF units/);
+  assert.match(call({xml: doc(ref('annual', 'seconds'), annualRate)}).error, /unknown MEF unit/);
+  const huge = '<define-parameter name="duration" unit="years"><float value="1e308"/></define-parameter>';
+  assert.match(call({xml: doc(ref('duration', 'hours'), huge)}).error, /nonfinite/);
 });
 
 test('all MEF numerical operators match independent JavaScript Math results', async () => {

@@ -7,6 +7,31 @@ fn expression_finite(n : XmlNode, value : Double) -> Double raise FaultError {
 }
 
 ///|
+// The scale maps each time/rate to hours or inverse hours.
+fn mef_unit(n : XmlNode, unit : String) -> (String, Double) raise FaultError {
+  match unit {
+    "hours" => ("time", 1.0)
+    "years" => ("time", 8760.0)
+    "hours-1" => ("rate", 1.0)
+    "years-1" => ("rate", 1.0 / 8760.0)
+    "fit" => ("rate", 1.0e-9)
+    "float" | "int" | "bool" | "demands" => (unit, 1.0)
+    _ => raise n.error("unknown MEF unit " + unit)
+  }
+}
+
+///|
+fn unit_factor(n : XmlNode, source : String) -> Double raise FaultError {
+  let target = n.get("unit").unwrap_or(source)
+  let (source_family, source_scale) = mef_unit(n, source)
+  let (target_family, target_scale) = mef_unit(n, target)
+  guard source_family == target_family else {
+    raise n.error("incompatible MEF units: " + source + " and " + target)
+  }
+  source_scale / target_scale
+}
+
+///|
 fn expression_number(n : XmlNode) -> Double raise FaultError {
   n.leaf(["value"])
   let literal = n.require("value").trim().to_owned()
@@ -87,18 +112,13 @@ fn MefTable::check_expression(
     "bool" => ignore(boolean_value(n))
     "system-mission-time" => {
       n.leaf(["unit"])
-      guard n.get("unit").unwrap_or("hours") == "hours" else {
-        raise n.error("mission time unit must be hours")
-      }
+      ignore(unit_factor(n, "hours"))
     }
     "parameter" => {
-      n.leaf(["name"])
-      self.check_parameter(
-        self.read_reference(n, scope, "parameter"),
-        checked,
-        active,
-        depth + 1,
-      )
+      n.leaf(["name", "unit"])
+      let d = self.read_reference(n, scope, "parameter")
+      ignore(unit_factor(n, d.source.get("unit").unwrap_or("float")))
+      self.check_parameter(d, checked, active, depth + 1)
     }
     "switch" => {
       n.allow_attributes([])
@@ -182,15 +202,13 @@ fn MefTable::expression(
       guard self.mission_hours is Some(hours) else {
         raise n.error("system-mission-time needs mission_hours")
       }
-      hours
+      hours * unit_factor(n, "hours")
     }
-    "parameter" =>
-      self.parameter(
-        self.read_reference(n, scope, "parameter"),
-        values,
-        active,
-        depth,
-      )
+    "parameter" => {
+      let d = self.read_reference(n, scope, "parameter")
+      let value = self.parameter(d, values, active, depth)
+      value * unit_factor(n, d.source.get("unit").unwrap_or("float"))
+    }
     "ite" => {
       let index = if expression_bool(n, eval(n.children[0])) { 1 } else { 2 }
       eval(n.children[index])
