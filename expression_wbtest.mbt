@@ -22,6 +22,14 @@ test "MEF mission time builds independent single-time probability snapshots" {
 }
 
 ///|
+test "MEF periodic tests reset on the schedule and preserve a small test offset" {
+  let expression = "<periodic-test><float value=\"0.1\"/><int value=\"8\"/><int value=\"1\"/><system-mission-time/></periodic-test>"
+  assert_eq(expression_test_probability(expression, mission_hours=17.0), 0.0)
+  let p = expression_test_probability(expression, mission_hours=1.0e300)
+  assert_true((p - (1.0 - @math.exp(-0.7))).abs() < 1.0e-14)
+}
+
+///|
 test "MEF stable time distributions and Boolean condition across backends" {
   let p = expression_test_probability(
     "<exponential><float value=\"1e-20\"/><int value=\"1\"/></exponential>",

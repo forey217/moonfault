@@ -137,6 +137,40 @@ test('time distributions agree with closed forms over parameter grids and extrem
   await writeFile('_build/reports/lifetime-oracle.json', JSON.stringify({comparisons,functions:['exponential','GLM','Weibull'],passed:true},null,2));
 });
 
+test('instantaneous periodic tests follow independent enumerated schedules', async () => {
+  let comparisons = 0;
+  for (const rate of [0, 1e-20, .01, 10]) {
+    for (const interval of [.125, 2, 16]) {
+      for (const first of [0, .5, 20]) {
+        for (const time of [0, .125, .5, 2, 8, 20, 20.125, 22, 48]) {
+          let latest = 0;
+          for (let next = first; next <= time; next += interval) latest = next;
+          close(probability(op('periodic-test', ...[rate, interval, first, time].map(f))),
+            -Math.expm1(-rate * (time - latest)));
+          comparisons++;
+        }
+      }
+    }
+  }
+  close(probability(op('periodic-test', ...[.1, 8, 1, 1e300].map(f))), -Math.expm1(-.7));
+  for (const args of [[-1, 2, 1, 1], [1, 0, 0, 1], [1, -2, 1, 1], [1, 2, -1, 1], [1, 2, 1, -1], [1, 2, 1, 0, 1]]) {
+    const invalid = call({xml: doc(op('periodic-test', ...args.map(f)))});
+    assert.equal(invalid.code, 'invalid', JSON.stringify({args, invalid}));
+  }
+  const xml = await readFile('examples/mef/periodic-test.xml', 'utf8');
+  const expected = 1 - Math.exp(-.005 * 6);
+  const analyzed = call({xml});
+  assert.equal(analyzed.ok, true, JSON.stringify(analyzed));
+  close(analyzed.result.probability, expected);
+  const exported = call({xml, command:'mef_export'});
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+  assert.match(exported.result, /<periodic-test>/);
+  assert.deepEqual(call({xml: exported.result}), analyzed);
+  await mkdir('_build/reports', {recursive:true});
+  await writeFile('_build/reports/periodic-test-oracle.json',
+    JSON.stringify({comparisons, method:'enumerated test schedules', expected, passed:true}, null, 2));
+});
+
 test('invalid operations, dead-branch syntax, cycles, units and intermediate overflow are rejected', () => {
   const invalid = [
     '<pi><float value="1"/></pi>',op('pow',f(1)),op('add',f(.2)),op('sqrt',f(-1)),op('log',f(0)),

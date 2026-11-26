@@ -8,6 +8,7 @@ Reference: [MEF 2.0 stochastic layer, sections 5.2 and 5.3](https://open-psa.git
 - Boolean operations: and, or, not; eq, df, lt, gt, leq, geq.
 - Conditional operations: ite and switch with zero or more case pairs followed by a default expression. Only the selected value branch is evaluated. Boolean and/or also short-circuit.
 - Probability built-ins with explicit numerical arguments: exponential(rate, time), GLM(initial probability, failure rate, repair rate, time), Weibull(scale, shape, shift, time).
+- The development version supports four-argument `periodic-test(rate, interval, first test, time)` for instantaneous detection and repair. The interval must be positive. Rate, first test, and time must be nonnegative.
 
 Numeric variadic operations and and/or require at least two arguments, following the prose table. The RNC uses `expression+`, which also admits one; this discrepancy is explicit, and the implementation follows the table. `switch` requires a default even when every case appears exhaustive.
 
@@ -31,7 +32,9 @@ Arithmetic and lifetime built-ins continue to evaluate scalar operands. Provide 
 
 Exponential uses `-expm1(-rate*time)` to retain small probabilities. GLM uses a stable mixture of the initial and equilibrium probabilities, handles zero rates, and avoids overflowing the rate ratio. Weibull returns zero at/before its nonnegative shift; logarithmic scaling handles overflow/underflow of the time/scale ratio. Saturated exposure yields probability one rather than a nonfinite error. These are single-time probability evaluations, not dynamic gates or repair histories.
 
-Periodic-test, external functions, random deviates, event-state tests, CCF and event trees remain planned work in the [complete implementation plan](mef-roadmap.md).
+The four-argument periodic test starts with an available component. Between tests the probability is the exponential failure probability since the previous test, or since time zero before the first test. At each test it returns to zero. The [valve example](../examples/mef/periodic-test.xml) tests at hours 12, 36 and 60 before measurement at hour 66, so its exposure is six hours. A test at time zero is allowed. The periodic phase is calculated in binary64. See [MEF stochastic layer §5.3](https://open-psa.github.io/mef/mef/stochastic_layer.html#built-ins).
+
+The five- and eleven-argument forms of periodic-test, external functions, random deviates, event-state tests, CCF and event trees remain planned work in the [complete implementation plan](mef-roadmap.md).
 
 ## Reproduce
 
