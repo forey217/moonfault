@@ -3,7 +3,7 @@ import { basename, dirname, posix, resolve } from 'node:path';
 import { run_json } from '../_build/host/engine.mjs';
 const usage = `MoonFault:
   node scripts/cli.mjs <request.json|-> [--out result.json]
-  node scripts/cli.mjs mef-analyze <model.xml|-> [--top Tree.Gate] [--mission-hours N] [--out result.json]
+  node scripts/cli.mjs mef-analyze <model.xml|-> [--top Tree.Gate] [--mission-hours N] [--probabilities inputs.json] [--out result.json]
   node scripts/cli.mjs mef-inspect <model.xml|-> [--mission-hours N] [--out result.json]
   node scripts/cli.mjs mef-export <model.xml|request.json> [--mission-hours N] [--out model.xml]
   MEF file commands accept repeated --include <path> relative to the entry file.`;
@@ -29,7 +29,8 @@ while (argv.length) {
     includes.push(file);
     continue;
   }
-  const allowed = key === '--out' || (key === '--top' && command === 'mef-analyze') || (key === '--mission-hours' && command);
+  const analyzeOption = command === 'mef-analyze' && (key === '--top' || key === '--probabilities');
+  const allowed = key === '--out' || analyzeOption || (key === '--mission-hours' && command);
   if (!value || options.has(key) || !allowed) {
     console.error(usage); process.exit(64);
   }
@@ -67,7 +68,25 @@ try {
     for (const file of includes) {
       sources.files[file] = (await readFile(resolve(dirname(input), file), 'utf8')).replace(/^\uFEFF/u, '');
     }
-    request = JSON.stringify({ xml: raw, command: { 'mef-analyze': 'analyze', 'mef-inspect': 'mef_inspect', 'mef-export': 'mef_export' }[command], top: options.get('--top'), mission_hours: missionHours, ...sources });
+    let probabilities;
+    if (options.has('--probabilities')) {
+      const path = options.get('--probabilities');
+      const source = (await readFile(path, 'utf8')).replace(/^\uFEFF/u, '');
+      try {
+        probabilities = JSON.parse(source);
+      } catch (error) {
+        console.error(`Invalid probabilities JSON in ${path}: ${error.message}`);
+        process.exit(2);
+      }
+    }
+    request = JSON.stringify({
+      xml: raw,
+      command: { 'mef-analyze': 'analyze', 'mef-inspect': 'mef_inspect', 'mef-export': 'mef_export' }[command],
+      top: options.get('--top'),
+      mission_hours: missionHours,
+      probabilities,
+      ...sources,
+    });
   }
   const result = JSON.parse(run_json(request));
   const output = command === 'mef-export' && result.ok ? result.result : JSON.stringify(result, null, 2) + '\n';

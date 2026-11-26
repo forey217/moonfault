@@ -138,3 +138,35 @@ test('export and analyze CLI round-trip pure XML without overwriting a file', as
   const bad=spawnSync(process.execPath,['scripts/cli.mjs','mef-export','-'],{input:'<bad/>',encoding:'utf8'});
   assert.equal(bad.status,2); assert.equal(bad.stdout,'');
 });
+
+test('CLI inspects a probability-free model and analyzes it using a JSON sidecar', () => {
+  const entry = 'examples/mef/implicit/model.xml';
+  const probabilities = 'examples/mef/implicit/probabilities.json';
+  const cli = (...args) => spawnSync(process.execPath, ['scripts/cli.mjs', ...args], {
+    encoding: 'utf8', timeout: 30000,
+  });
+  const inspected = cli('mef-inspect', entry);
+  assert.equal(inspected.status, 0, inspected.stderr);
+  assert.deepEqual(JSON.parse(inspected.stdout).result.missing_probabilities,
+    ['controller-failure', 'monitor-failure']);
+
+  const missing = cli('mef-analyze', entry);
+  assert.equal(missing.status, 2, missing.stderr);
+  assert.match(JSON.parse(missing.stdout).error, /missing probability/);
+
+  const analyzed = cli('mef-analyze', entry, '--probabilities', probabilities);
+  assert.equal(analyzed.status, 0, analyzed.stderr);
+  const report = JSON.parse(analyzed.stdout).result;
+  close(report.probability, .02 * .03);
+  assert.deepEqual(terms(report.prime_implicants), ['+controller-failure,+monitor-failure']);
+
+  const malformed = cli('mef-analyze', entry, '--probabilities', entry);
+  assert.equal(malformed.status, 2);
+  assert.match(malformed.stderr, /Invalid probabilities JSON/);
+  const wrongShape = cli('mef-analyze', entry, '--probabilities', 'examples/shared-power.json');
+  assert.equal(wrongShape.status, 2);
+  assert.match(JSON.parse(wrongShape.stdout).error, /probability must be a number/);
+  const unknown = cli('mef-analyze', 'examples/mef/periodic-test.xml', '--probabilities', probabilities);
+  assert.equal(unknown.status, 2);
+  assert.match(JSON.parse(unknown.stdout).error, /unknown MEF basic event probability/);
+});

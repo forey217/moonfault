@@ -475,7 +475,7 @@ pub fn MefDocument::top_events(self : MefDocument) -> Array[String] {
 ///|
 pub fn MefDocument::missing_probabilities(self : MefDocument) -> Array[String] {
   let ids = self.basics.filter(b => b.probability is None).map(b => b.id)
-  ids.sort()
+  ids.sort_by((a, b) => a.lexical_compare(b))
   ids
 }
 

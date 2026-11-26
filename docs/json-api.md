@@ -26,6 +26,10 @@ node scripts/cli.mjs mef-inspect examples/mef/scoped-switch.xml
 node scripts/cli.mjs mef-analyze examples/mef/scoped-switch.xml --top Network.top
 node scripts/cli.mjs mef-export examples/mef/scoped-switch.xml --out normalized.xml
 node scripts/cli.mjs mef-analyze examples/mef/multi-file/main.xml --mission-hours 100 --include equipment/pump.xml --include common.xml
+node scripts/cli.mjs mef-inspect examples/mef/implicit/model.xml
+node scripts/cli.mjs mef-analyze examples/mef/implicit/model.xml --probabilities examples/mef/implicit/probabilities.json
 ```
 
 The repeatable `--include` options name files to read relative to the entry file's directory. Within XML, each `include` path is relative to its referring file. Stdin XML supports `--mission-hours`. Use the JSON form above to supply multiple documents through stdin.
+
+`mef-inspect` reports all missing probability IDs in sorted order. For `mef-analyze`, pass a JSON object mapping basic-event IDs to numbers between 0 and 1 with `--probabilities`. Use the IDs exactly as reported, including any scope prefixes. The file path is relative to the shell's working directory. This supplies missing values or overrides declared probabilities for the current run. The source XML stays reusable with other probability tables.

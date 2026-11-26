@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opsa-mef name="EmergencyStop">
+  <define-fault-tree name="Safety">
+    <define-gate name="stop-unavailable">
+      <and>
+        <basic-event name="controller-failure"/>
+        <event name="monitor-failure" type="basic-event"/>
+      </and>
+    </define-gate>
+  </define-fault-tree>
+</opsa-mef>

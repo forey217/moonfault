@@ -6,6 +6,8 @@
 - Convert explicit time and rate units at parameter references and retain symbolic expressions in XML output.
 - Compose static MEF models from supplied XML files, diagnose include errors and export a standalone XML document.
 - Verify the multi-file pump station through the public MoonBit API, the CLI and a closed-form probability comparison.
+- Resolve implicit basic events, list missing probabilities and accept an external JSON probability table in the CLI.
+- Evaluate four-argument periodic-test expressions for instantaneous detection and repair. Verify test timing and XML round trips independently.
 
 ## 0.3.0 — 2026-11-14
 
