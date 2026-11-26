@@ -1,9 +1,24 @@
 ///|
-fn expression_test_probability(expr : String) -> Double raise FaultError {
+fn expression_test_probability(
+  expr : String,
+  mission_hours? : Double,
+) -> Double raise FaultError {
   let source = "<opsa-mef><define-fault-tree name=\"T\"><define-gate name=\"top\"><basic-event name=\"a\"/></define-gate></define-fault-tree><model-data><define-basic-event name=\"a\">" +
     expr +
     "</define-basic-event></model-data></opsa-mef>"
-  import_mef(source).compile("", Map([]), []).probability(Map([]), Map([]))
+  let doc = match mission_hours {
+    Some(hours) => import_mef_at(source, hours)
+    None => import_mef(source)
+  }
+  doc.compile("", Map([]), []).probability(Map([]), Map([]))
+}
+
+///|
+test "MEF mission time builds independent single-time probability snapshots" {
+  let expr = "<exponential><float value=\"0.01\"/><system-mission-time/></exponential>"
+  assert_eq(expression_test_probability(expr, mission_hours=0.0), 0.0)
+  let p = expression_test_probability(expr, mission_hours=100.0)
+  assert_true((p - (1.0 - @math.exp(-1.0))).abs() < 1.0e-14)
 }
 
 ///|

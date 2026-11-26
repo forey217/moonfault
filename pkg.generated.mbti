@@ -14,6 +14,8 @@ pub fn export_mef(LogicModel, String) -> String raise FaultError
 
 pub fn import_mef(String) -> MefDocument raise FaultError
 
+pub fn import_mef_at(String, Double) -> MefDocument raise FaultError
+
 pub fn run_json(String) -> String
 
 // Errors

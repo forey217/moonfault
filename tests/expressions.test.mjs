@@ -27,6 +27,21 @@ function numeric(expr, expected) {
 }
 const divisionByZero = op('div', f(1), f(0));
 
+test('mission time reaches parameters and remains symbolic in XML exports', () => {
+  const xml = doc(op('exponential', f(.01), param('duration')),
+    '<define-parameter name="duration"><system-mission-time unit="hours"/></define-parameter>');
+  const analyze = (source, mission_hours) => call({xml: source, mission_hours, command: 'probability'});
+  assert.match(analyze(xml, undefined).error, /needs mission_hours/);
+  for (const invalid of [-1, '12', null]) assert.match(analyze(xml, invalid).error, /mission_hours/);
+  const exported = call({xml, mission_hours: 0, command: 'mef_export'});
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+  assert.match(exported.result, /<system-mission-time\b/);
+  for (const hours of [0, 1e-10, 100, 1000]) {
+    close(analyze(exported.result, hours).result, -Math.expm1(-.01 * hours));
+  }
+  assert.match(analyze(doc(op('ite', b(true), f(.2), '<system-mission-time unit="bool"/>')), 100).error, /mission time unit/);
+});
+
 test('all MEF numerical operators match independent JavaScript Math results', async () => {
   const unary = {
     neg: x => -x, abs: Math.abs, acos: Math.acos, asin: Math.asin,

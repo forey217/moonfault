@@ -12,6 +12,7 @@ priv struct MefTable {
   declarations : Map[String, Declaration]
   public_names : Map[String, String]
   occupied : Map[String, Bool]
+  mission_hours : Double?
 }
 
 ///|
@@ -328,13 +329,35 @@ fn MefTable::parameter(
 ///|
 /// Parses static Open-PSA MEF 2.0 XML, resolving scope and checking all declared logic.
 pub fn import_mef(source : String) -> MefDocument raise FaultError {
-  let xml = parse_xml(source)
+  read_mef(parse_xml(source), None)
+}
+
+///|
+/// Resolves system-mission-time using a finite, nonnegative duration in hours.
+pub fn import_mef_at(
+  source : String,
+  mission_hours : Double,
+) -> MefDocument raise FaultError {
+  read_mef(parse_xml(source), Some(mission_hours))
+}
+
+///|
+fn read_mef(
+  xml : XmlNode,
+  mission_hours : Double?,
+) -> MefDocument raise FaultError {
+  if mission_hours is Some(hours) {
+    guard !hours.is_inf() && !hours.is_nan() && hours >= 0.0 else {
+      raise Invalid("mission_hours must be finite and nonnegative")
+    }
+  }
   guard xml.tag == "opsa-mef" else { raise xml.error("expected opsa-mef root") }
   xml.allow_attributes(["name"])
   let t : MefTable = {
     declarations: Map([]),
     public_names: Map([]),
     occupied: Map([]),
+    mission_hours,
   }
   let mut has_data = false
   for node in xml.content() {

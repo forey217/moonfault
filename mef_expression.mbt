@@ -85,6 +85,12 @@ fn MefTable::check_expression(
   match n.tag {
     "float" | "int" => ignore(expression_number(n))
     "bool" => ignore(boolean_value(n))
+    "system-mission-time" => {
+      n.leaf(["unit"])
+      guard n.get("unit").unwrap_or("hours") == "hours" else {
+        raise n.error("mission time unit must be hours")
+      }
+    }
     "parameter" => {
       n.leaf(["name"])
       self.check_parameter(
@@ -172,6 +178,12 @@ fn MefTable::expression(
   let value = match n.tag {
     "float" | "int" => expression_number(n)
     "bool" => if boolean_value(n) { 1.0 } else { 0.0 }
+    "system-mission-time" => {
+      guard self.mission_hours is Some(hours) else {
+        raise n.error("system-mission-time needs mission_hours")
+      }
+      hours
+    }
     "parameter" =>
       self.parameter(
         self.read_reference(n, scope, "parameter"),

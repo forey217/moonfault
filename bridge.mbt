@@ -142,7 +142,12 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
       guard !o.contains("model") else {
         raise Invalid("provide one of xml and model")
       }
-      let doc = import_mef(txt(source))
+      let xml = txt(source)
+      let doc = match o.get("mission_hours") {
+        Some(Number(hours, ..)) => import_mef_at(xml, hours)
+        Some(_) => raise Invalid("mission_hours must be a number")
+        None => import_mef(xml)
+      }
       if command == "mef_export" {
         return Json::string(doc.to_xml())
       }
@@ -159,6 +164,9 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
       )
     }
     None => {
+      guard !o.contains("mission_hours") else {
+        raise Invalid("mission_hours requires xml")
+      }
       let model = decode_model(obj(required(o, "model")))
       if command == "mef_export" {
         return Json::string(
