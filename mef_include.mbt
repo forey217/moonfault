@@ -89,6 +89,14 @@ pub fn import_mef_files(
   sources : Map[String, String],
   mission_hours? : Double,
 ) -> MefDocument raise FaultError {
+  read_mef(compose_mef_sources(entry, sources), mission_hours)
+}
+
+///|
+fn compose_mef_sources(
+  entry : String,
+  sources : Map[String, String],
+) -> XmlNode raise FaultError {
   guard sources.length() <= 64 else { raise Limit("MEF exceeds 64 sources") }
   let files : Map[String, String] = Map([])
   let mut length = 0
@@ -115,5 +123,5 @@ pub fn import_mef_files(
     n.tag == "label" || n.tag == "attributes"
   })
   state.expand(xml, path, children)
-  read_mef({ ..xml, children, }, mission_hours)
+  { ..xml, children, }
 }

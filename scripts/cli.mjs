@@ -4,6 +4,7 @@ import { run_json } from '../_build/host/engine.mjs';
 const usage = `MoonFault:
   node scripts/cli.mjs <request.json|-> [--out result.json]
   node scripts/cli.mjs mef-analyze <model.xml|-> [--top Tree.Gate] [--mission-hours N] [--probabilities inputs.json] [--out result.json]
+  node scripts/cli.mjs mef-primes <model.xml|-> [--top Tree.Gate] [--out result.json]
   node scripts/cli.mjs mef-inspect <model.xml|-> [--mission-hours N] [--out result.json]
   node scripts/cli.mjs mef-export <model.xml|request.json> [--mission-hours N] [--out model.xml]
   MEF file commands accept repeated --include <path> relative to the entry file.`;
@@ -12,7 +13,13 @@ if (argv.includes('--help')) {
   console.log(usage);
   process.exit(0);
 }
-const command = ['mef-analyze', 'mef-inspect', 'mef-export'].includes(argv[0]) ? argv.shift() : null;
+const mefCommands = new Map([
+  ['mef-analyze', 'analyze'],
+  ['mef-inspect', 'mef_inspect'],
+  ['mef-export', 'mef_export'],
+  ['mef-primes', 'prime_implicants'],
+]);
+const command = mefCommands.has(argv[0]) ? argv.shift() : null;
 const input = argv.shift();
 const options = new Map();
 const includes = [];
@@ -29,8 +36,10 @@ while (argv.length) {
     includes.push(file);
     continue;
   }
-  const analyzeOption = command === 'mef-analyze' && (key === '--top' || key === '--probabilities');
-  const allowed = key === '--out' || analyzeOption || (key === '--mission-hours' && command);
+  const allowed = key === '--out' ||
+    (key === '--top' && (command === 'mef-analyze' || command === 'mef-primes')) ||
+    (key === '--probabilities' && command === 'mef-analyze') ||
+    (key === '--mission-hours' && command && command !== 'mef-primes');
   if (!value || options.has(key) || !allowed) {
     console.error(usage); process.exit(64);
   }
@@ -81,7 +90,7 @@ try {
     }
     request = JSON.stringify({
       xml: raw,
-      command: { 'mef-analyze': 'analyze', 'mef-inspect': 'mef_inspect', 'mef-export': 'mef_export' }[command],
+      command: mefCommands.get(command),
       top: options.get('--top'),
       mission_hours: missionHours,
       probabilities,

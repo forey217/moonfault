@@ -14,7 +14,7 @@ Optional `order`, `overrides`, `forced` are defined in [contract.md](contract.md
 | `analyze` (default) | Probability, signed primes, union bound, importance rows, and cut sets for monotone models |
 | `probability` | Numeric result without enumerating primes |
 | `importance` | Factor rows without enumerating primes |
-| `prime_implicants` | Array of conjunctions of `{event,failed}` literals |
+| `prime_implicants` | Array of conjunctions of `{event,failed}` literals. With XML, this command needs only the model's logic and declarations. |
 | `mef_inspect` | XML candidate top gates and missing probability IDs |
 | `mef_export` | Normalized XML. For JSON models optional `tree_name` defaults to MoonFault. |
 
@@ -28,8 +28,11 @@ node scripts/cli.mjs mef-export examples/mef/scoped-switch.xml --out normalized.
 node scripts/cli.mjs mef-analyze examples/mef/multi-file/main.xml --mission-hours 100 --include equipment/pump.xml --include common.xml
 node scripts/cli.mjs mef-inspect examples/mef/implicit/model.xml
 node scripts/cli.mjs mef-analyze examples/mef/implicit/model.xml --probabilities examples/mef/implicit/probabilities.json
+node scripts/cli.mjs mef-primes examples/mef/multi-file/main.xml --top Station.trip --include equipment/pump.xml --include common.xml
 ```
 
 The repeatable `--include` options name files to read relative to the entry file's directory. Within XML, each `include` path is relative to its referring file. Stdin XML supports `--mission-hours`. Use the JSON form above to supply multiple documents through stdin.
 
 `mef-inspect` reports all missing probability IDs in sorted order. For `mef-analyze`, pass a JSON object mapping basic-event IDs to numbers between 0 and 1 with `--probabilities`. Use the IDs exactly as reported, including any scope prefixes. The file path is relative to the shell's working directory. This supplies missing values or overrides declared probabilities for the current run. The source XML stays reusable with other probability tables.
+
+`mef-primes` computes signed prime implicants without supplying a probability table or mission duration. It validates model scope, topology, expression syntax and references. Numerical domain checks occur when the probability expressions are evaluated by `mef-analyze`. MoonBit callers with an imported document can use `MefDocument::prime_implicants(top, order, budget)` without binding probabilities.

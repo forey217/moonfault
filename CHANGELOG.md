@@ -8,6 +8,8 @@
 - Verify the multi-file pump station through the public MoonBit API, the CLI and a closed-form probability comparison.
 - Resolve implicit basic events, list missing probabilities and accept an external JSON probability table in the CLI.
 - Evaluate four-argument periodic-test expressions for instantaneous detection and repair. Verify test timing and XML round trips independently.
+- Evaluate five-argument periodic-test expressions for exponential repair after instantaneous detection.
+- Enumerate signed MEF prime implicants without probability bindings. `mef-primes` also accepts time-dependent and multi-file models without evaluating their probability expressions.
 
 ## 0.3.0 — 2026-11-14
 

@@ -137,13 +137,14 @@ fn decode_model(model : Map[String, Json]) -> LogicModel raise FaultError {
 fn request_mef(
   o : Map[String, Json],
   xml : String,
+  evaluate_probabilities~ : Bool,
 ) -> MefDocument raise FaultError {
   let mission_hours = match o.get("mission_hours") {
     Some(Number(hours, ..)) => Some(hours)
     Some(_) => raise Invalid("mission_hours must be a number")
     None => None
   }
-  if o.get("files") is Some(value) {
+  let root = if o.get("files") is Some(value) {
     let entry = txt(required(o, "entry"))
     let sources : Map[String, String] = Map([])
     sources[entry] = xml
@@ -153,11 +154,12 @@ fn request_mef(
       }
       sources[path] = txt(source)
     }
-    import_mef_files(entry, sources, mission_hours?)
+    compose_mef_sources(entry, sources)
   } else {
     guard !o.contains("entry") else { raise Invalid("entry requires files") }
-    read_mef(parse_xml(xml), mission_hours)
+    parse_xml(xml)
   }
+  read_mef(root, mission_hours, evaluate_probabilities~)
 }
 
 ///|
@@ -169,7 +171,11 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
       guard !o.contains("model") else {
         raise Invalid("provide one of xml and model")
       }
-      let doc = request_mef(o, txt(source))
+      let doc = request_mef(
+        o,
+        txt(source),
+        evaluate_probabilities=command != "prime_implicants",
+      )
       if command == "mef_export" {
         return Json::string(doc.to_xml())
       }

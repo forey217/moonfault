@@ -123,6 +123,7 @@ test "MEF keeps missing probabilities explicit and can bind them at analysis tim
   assert_eq(d.top_events(), ["FT.top"])
   assert_eq(d.missing_probabilities(), ["a"])
   assert_eq(import_mef(d.to_xml()).missing_probabilities(), ["a"])
+  assert_eq(d.prime_implicants("", [], 10), [[{ event: "a", failed: true, }]])
   try d.compile("", Map([]), []) catch {
     FaultError::Invalid(_) => ()
     _ => fail("missing probability expected")

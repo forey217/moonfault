@@ -11,7 +11,8 @@ Sources: [Fault Tree Layer](https://open-psa.github.io/mef/mef/fault_tree_layer.
 | Typed and untyped event references | Local scope, full dotted path, unique public short name; typed mismatch rejected |
 | Implicit basic events | Undeclared, unqualified basic-event and generic event references share one public ID per name. Inspection lists the missing probabilities. Analysis requires an explicit probability for each missing ID. |
 | Boolean formulae | Pass-through, constant, and/or/not/xor/iff/nand/nor/imply/atleast/cardinality |
-| Static expressions | float, exact binary64 int, bool, parameters, 27 numerical operations, Boolean/conditional expressions, exponential, GLM, Weibull and four-argument periodic-test. See [expression contract](expressions.md). |
+| Static expressions | float, exact binary64 int, bool, parameters, 27 numerical operations, Boolean/conditional expressions, exponential, GLM, Weibull and four- and five-argument periodic-test. See [expression contract](expressions.md). |
+| Qualitative analysis | Computes signed prime implicants for the selected top gate. The JSON and CLI routes validate expression structure and references without evaluating the probabilities. See [JSON and CLI](json-api.md). |
 | `system-mission-time`, parameter units | One caller-provided duration and compatible time/rate reference conversions in the development snapshot. See [expression contract](expressions.md). |
 | Root-level `include` | Caller-supplied XML documents, with declarations resolved together and normalized export flattened to one document. See [JSON and CLI](json-api.md). |
 | Labels and attributes | Retained when re-emitting the normalized document |
@@ -22,4 +23,4 @@ A bare opsa-mef DOCTYPE is accepted. DTD subsets, external identifiers and custo
 
 Each include loads a complete `opsa-mef` document. Relative paths resolve from the referring document and repeated references to a normalized path are loaded once. Declarations and model-data blocks share a namespace. Flattened XML retains the entry root name and metadata, plus declaration and block metadata. Root names and metadata of included documents describe their original files and are omitted when producing the single root.
 
-Unresolved qualified references and unresolved typed gate and house-event references are errors. Nested include elements, event trees, dynamic gates, mission phases, automatic dimensional analysis, five- and eleven-argument periodic tests, random deviates, CCF groups, substitutions and external programs remain outside this profile. The interoperability report identifies the cases checked against SCRAM.
+Unresolved qualified references and unresolved typed gate and house-event references are errors. Nested include elements, event trees, dynamic gates, mission phases, automatic dimensional analysis, eleven-argument periodic tests, random deviates, CCF groups, substitutions and external programs remain outside this profile. The interoperability report identifies the cases checked against SCRAM.

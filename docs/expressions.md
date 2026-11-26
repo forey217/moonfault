@@ -8,7 +8,7 @@ Reference: [MEF 2.0 stochastic layer, sections 5.2 and 5.3](https://open-psa.git
 - Boolean operations: and, or, not; eq, df, lt, gt, leq, geq.
 - Conditional operations: ite and switch with zero or more case pairs followed by a default expression. Only the selected value branch is evaluated. Boolean and/or also short-circuit.
 - Probability built-ins with explicit numerical arguments: exponential(rate, time), GLM(initial probability, failure rate, repair rate, time), Weibull(scale, shape, shift, time).
-- The development version supports four-argument `periodic-test(rate, interval, first test, time)` for instantaneous detection and repair. The interval must be positive. Rate, first test, and time must be nonnegative.
+- The development version supports `periodic-test(rate, interval, first test, time)` for instantaneous detection and repair, and `periodic-test(rate, repair rate, interval, first test, time)` for instantaneous detection with exponential repair. The interval must be positive. Rates, first test, and time must be nonnegative.
 
 Numeric variadic operations and and/or require at least two arguments, following the prose table. The RNC uses `expression+`, which also admits one; this discrepancy is explicit, and the implementation follows the table. `switch` requires a default even when every case appears exhaustive.
 
@@ -34,7 +34,9 @@ Exponential uses `-expm1(-rate*time)` to retain small probabilities. GLM uses a 
 
 The four-argument periodic test starts with an available component. Between tests the probability is the exponential failure probability since the previous test, or since time zero before the first test. At each test it returns to zero. The [valve example](../examples/mef/periodic-test.xml) tests at hours 12, 36 and 60 before measurement at hour 66, so its exposure is six hours. A test at time zero is allowed. The periodic phase is calculated in binary64. See [MEF stochastic layer §5.3](https://open-psa.github.io/mef/mef/stochastic_layer.html#built-ins).
 
-The five- and eleven-argument forms of periodic-test, external functions, random deviates, event-state tests, CCF and event trees remain planned work in the [complete implementation plan](mef-roadmap.md).
+The five-argument form detects all outstanding failures at each test. A detected component remains unavailable while undergoing exponential repair. It can fail again after recovery, and a new failure stays undetected until the next test. A zero repair rate reduces to the no-repair exponential model. The evaluator advances full periods by squaring a two-state transition and then advances the partial period. To keep the cycle count stable in binary64, it reports a limit above 2^49 completed cycles when both rates are positive. The [finite-repair valve example](../examples/mef/periodic-repair.xml) uses the same failure and inspection schedule as the instantaneous-repair example.
+
+The eleven-argument periodic-test, external functions, random deviates, event-state tests, CCF and event trees remain planned work in the [complete implementation plan](mef-roadmap.md).
 
 ## Reproduce
 

@@ -361,6 +361,7 @@ pub fn import_mef_at(
 fn read_mef(
   xml : XmlNode,
   mission_hours : Double?,
+  evaluate_probabilities~ : Bool = true,
 ) -> MefDocument raise FaultError {
   if mission_hours is Some(hours) {
     guard !hours.is_inf() && !hours.is_nan() && hours >= 0.0 else {
@@ -438,7 +439,7 @@ fn read_mef(
         guard d.body.length() <= 1 else {
           raise d.source.error("basic event needs at most one expression")
         }
-        let probability = if d.body.is_empty() {
+        let probability = if !evaluate_probabilities || d.body.is_empty() {
           None
         } else {
           let p = t.expression(d.body[0], d.scope, values, active, 0)
@@ -447,7 +448,10 @@ fn read_mef(
         }
         basics.push({ id: d.path, probability, })
       }
-      _ => ignore(t.parameter(d, values, active, 0))
+      _ =>
+        if evaluate_probabilities {
+          ignore(t.parameter(d, values, active, 0))
+        }
     }
   }
   for id, _ in t.implicit_basics {

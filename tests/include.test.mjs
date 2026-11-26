@@ -63,3 +63,23 @@ test('CLI accepts explicit include files relative to the model, including from a
   assert.equal(execution.status, 0, execution.stderr || execution.stdout);
   assert.deepEqual(JSON.parse(execution.stdout), call(input));
 });
+
+test('qualitative CLI evaluates a multi-file mission model without requesting time or probabilities', () => {
+  const cli = fileURLToPath(new URL('../scripts/cli.mjs', import.meta.url));
+  const entry = fileURLToPath(new URL('main.xml', sample));
+  const execution = spawnSync(process.execPath, [cli, 'mef-primes', entry,
+    '--top', 'Station.trip', '--include', 'equipment/pump.xml', '--include', 'common.xml'], {
+    encoding: 'utf8', timeout: 30000,
+  });
+  assert.ifError(execution.error);
+  assert.equal(execution.status, 0, execution.stderr || execution.stdout);
+  const primes = JSON.parse(execution.stdout);
+  assert.deepEqual(primes, {ok: true, result: call(input).result.prime_implicants});
+
+  const structural = {...input, mission_hours: undefined, command: 'prime_implicants'};
+  assert.deepEqual(call(structural), primes);
+  assert.match(call({...structural, command: 'probability'}).error, /needs mission_hours/);
+  const broken = {...files, 'equipment/pump.xml': files['equipment/pump.xml']
+    .replace('name="pump-rate"', 'name="missing-rate"')};
+  assert.match(call({...structural, files: broken}).error, /unknown or out-of-scope reference missing-rate/);
+});
