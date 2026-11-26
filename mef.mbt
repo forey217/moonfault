@@ -354,13 +354,10 @@ fn read_mef(
     occupied: Map([]),
     mission_hours,
   }
-  let mut has_data = false
   for node in xml.content() {
     match node.tag {
       "model-data" => {
         node.allow_attributes([])
-        guard !has_data else { raise node.error("duplicate model-data") }
-        has_data = true
         t.collect(node.content(), "", true, "model-data")
       }
       "define-fault-tree" => {

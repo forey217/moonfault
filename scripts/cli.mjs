@@ -1,10 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { basename, dirname, posix, resolve } from 'node:path';
 import { run_json } from '../_build/host/engine.mjs';
 const usage = `MoonFault:
   node scripts/cli.mjs <request.json|-> [--out result.json]
   node scripts/cli.mjs mef-analyze <model.xml|-> [--top Tree.Gate] [--mission-hours N] [--out result.json]
   node scripts/cli.mjs mef-inspect <model.xml|-> [--mission-hours N] [--out result.json]
-  node scripts/cli.mjs mef-export <model.xml|request.json> [--mission-hours N] [--out model.xml]`;
+  node scripts/cli.mjs mef-export <model.xml|request.json> [--mission-hours N] [--out model.xml]
+  MEF file commands accept repeated --include <path> relative to the entry file.`;
 const argv = process.argv.slice(2);
 if (argv.includes('--help')) {
   console.log(usage);
@@ -13,9 +15,20 @@ if (argv.includes('--help')) {
 const command = ['mef-analyze', 'mef-inspect', 'mef-export'].includes(argv[0]) ? argv.shift() : null;
 const input = argv.shift();
 const options = new Map();
+const includes = [];
 while (argv.length) {
   const key = argv.shift();
   const value = argv.shift();
+  if (command && key === '--include' && value) {
+    const file = posix.normalize(value);
+    if (includes.length >= 63 || /[\\:#?\x00-\x1f]/u.test(value) || value.startsWith('/') ||
+      !value.trim() || file === '..' || file.startsWith('../') || includes.includes(file)) {
+      console.error('--include requires a unique relative path inside the entry directory (up to 63 files)');
+      process.exit(64);
+    }
+    includes.push(file);
+    continue;
+  }
   const allowed = key === '--out' || (key === '--top' && command === 'mef-analyze') || (key === '--mission-hours' && command);
   if (!value || options.has(key) || !allowed) {
     console.error(usage); process.exit(64);
@@ -23,6 +36,10 @@ while (argv.length) {
   options.set(key, value);
 }
 if (!input) { console.error(usage); process.exit(64); }
+if (input === '-' && includes.length) {
+  console.error('--include requires an XML entry file');
+  process.exit(64);
+}
 const missionHoursArg = options.get('--mission-hours');
 let missionHours;
 if (missionHoursArg !== undefined) {
@@ -39,14 +56,18 @@ try {
   raw = raw.replace(/^\uFEFF/u, '');
   let request = raw;
   if (command === 'mef-export' && raw.trimStart().startsWith('{')) {
-    if (missionHours !== undefined) {
-      console.error('--mission-hours requires MEF XML');
+    if (missionHours !== undefined || includes.length) {
+      console.error('--mission-hours and --include require MEF XML');
       process.exit(64);
     }
     try { request = JSON.stringify({ ...JSON.parse(raw), command: 'mef_export' }); }
     catch { request = raw; }
   } else if (command) {
-    request = JSON.stringify({ xml: raw, command: { 'mef-analyze': 'analyze', 'mef-inspect': 'mef_inspect', 'mef-export': 'mef_export' }[command], top: options.get('--top'), mission_hours: missionHours });
+    const sources = includes.length ? { entry: basename(input), files: Object.create(null) } : {};
+    for (const file of includes) {
+      sources.files[file] = (await readFile(resolve(dirname(input), file), 'utf8')).replace(/^\uFEFF/u, '');
+    }
+    request = JSON.stringify({ xml: raw, command: { 'mef-analyze': 'analyze', 'mef-inspect': 'mef_inspect', 'mef-export': 'mef_export' }[command], top: options.get('--top'), mission_hours: missionHours, ...sources });
   }
   const result = JSON.parse(run_json(request));
   const output = command === 'mef-export' && result.ok ? result.result : JSON.stringify(result, null, 2) + '\n';

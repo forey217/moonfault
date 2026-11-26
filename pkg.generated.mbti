@@ -16,6 +16,8 @@ pub fn import_mef(String) -> MefDocument raise FaultError
 
 pub fn import_mef_at(String, Double) -> MefDocument raise FaultError
 
+pub fn import_mef_files(String, Map[String, String], mission_hours? : Double) -> MefDocument raise FaultError
+
 pub fn run_json(String) -> String
 
 // Errors

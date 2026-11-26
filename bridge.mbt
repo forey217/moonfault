@@ -134,6 +134,33 @@ fn decode_model(model : Map[String, Json]) -> LogicModel raise FaultError {
 }
 
 ///|
+fn request_mef(
+  o : Map[String, Json],
+  xml : String,
+) -> MefDocument raise FaultError {
+  let mission_hours = match o.get("mission_hours") {
+    Some(Number(hours, ..)) => Some(hours)
+    Some(_) => raise Invalid("mission_hours must be a number")
+    None => None
+  }
+  if o.get("files") is Some(value) {
+    let entry = txt(required(o, "entry"))
+    let sources : Map[String, String] = Map([])
+    sources[entry] = xml
+    for path, source in obj(value) {
+      guard !sources.contains(path) else {
+        raise Invalid("duplicate MEF source: " + path)
+      }
+      sources[path] = txt(source)
+    }
+    import_mef_files(entry, sources, mission_hours?)
+  } else {
+    guard !o.contains("entry") else { raise Invalid("entry requires files") }
+    read_mef(parse_xml(xml), mission_hours)
+  }
+}
+
+///|
 fn run_request(o : Map[String, Json]) -> Json raise FaultError {
   let command = txt(o.get("command").unwrap_or(Json::string("analyze")))
   let order = arr(o.get("order").unwrap_or(Json::array([]))).map(txt)
@@ -142,12 +169,7 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
       guard !o.contains("model") else {
         raise Invalid("provide one of xml and model")
       }
-      let xml = txt(source)
-      let doc = match o.get("mission_hours") {
-        Some(Number(hours, ..)) => import_mef_at(xml, hours)
-        Some(_) => raise Invalid("mission_hours must be a number")
-        None => import_mef(xml)
-      }
+      let doc = request_mef(o, txt(source))
       if command == "mef_export" {
         return Json::string(doc.to_xml())
       }
@@ -166,6 +188,9 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
     None => {
       guard !o.contains("mission_hours") else {
         raise Invalid("mission_hours requires xml")
+      }
+      guard !o.contains("files") && !o.contains("entry") else {
+        raise Invalid("MEF files and entry require xml")
       }
       let model = decode_model(obj(required(o, "model")))
       if command == "mef_export" {

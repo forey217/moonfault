@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opsa-mef>
+  <model-data>
+    <define-parameter name="pump-rate" unit="years-1">
+      <float value="0.876"/>
+    </define-parameter>
+    <define-basic-event name="instrument-failure">
+      <float value="0.02"/>
+    </define-basic-event>
+  </model-data>
+</opsa-mef>

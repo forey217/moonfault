@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opsa-mef name="PumpStation">
+  <label>Pump station mission</label>
+  <include file="equipment/pump.xml"/>
+  <include file="common.xml"/>
+  <define-fault-tree name="Station">
+    <define-gate name="trip">
+      <or>
+        <basic-event name="pump-failure"/>
+        <basic-event name="instrument-failure"/>
+      </or>
+    </define-gate>
+  </define-fault-tree>
+</opsa-mef>

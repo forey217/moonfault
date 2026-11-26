@@ -5,6 +5,7 @@ priv struct XmlNode {
   children : Array[XmlNode]
   text : StringBuilder
   line : Int32
+  file : String?
 }
 
 ///|
@@ -19,9 +20,11 @@ fn XmlNode::get(self : XmlNode, key : String) -> String? {
 
 ///|
 fn XmlNode::error(self : XmlNode, message : String) -> FaultError {
-  Invalid(
-    "MEF line " + self.line.to_string() + " <" + self.tag + ">: " + message,
-  )
+  let location = match self.file {
+    Some(file) => "MEF " + file + ":"
+    None => "MEF line "
+  }
+  Invalid(location + self.line.to_string() + " <" + self.tag + ">: " + message)
 }
 
 ///|
@@ -64,18 +67,19 @@ fn XmlNode::leaf(
 }
 
 ///|
-fn xml_node(e : @xml.XmlElement, line : Int32) -> XmlNode {
+fn xml_node(e : @xml.XmlElement, line : Int32, file : String?) -> XmlNode {
   {
     tag: e.name,
     attributes: e.attributes.map(a => (a.name, a.value)),
     children: [],
     text: StringBuilder(),
     line,
+    file,
   }
 }
 
 ///|
-fn parse_xml(source : String) -> XmlNode raise FaultError {
+fn parse_xml(source : String, file? : String) -> XmlNode raise FaultError {
   guard source.length() <= 1000000 else {
     raise Limit("MEF XML exceeds 1000000 UTF-16 units")
   }
@@ -113,13 +117,13 @@ fn parse_xml(source : String) -> XmlNode raise FaultError {
         guard stack.length() < 128 else {
           raise Limit("MEF XML depth exceeds 128")
         }
-        let n = xml_node(e, event.span.start.line)
+        let n = xml_node(e, event.span.start.line, file)
         attach(n)
         stack.push(n)
       }
       Empty(e) => {
         nodes = nodes + 1
-        attach(xml_node(e, event.span.start.line))
+        attach(xml_node(e, event.span.start.line, file))
       }
       End(_) => ignore(stack.pop())
       Text(s) | CData(s) =>
