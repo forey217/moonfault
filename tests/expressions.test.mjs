@@ -153,7 +153,7 @@ test('instantaneous periodic tests follow independent enumerated schedules', asy
     }
   }
   close(probability(op('periodic-test', ...[.1, 8, 1, 1e300].map(f))), -Math.expm1(-.7));
-  for (const args of [[-1, 2, 1, 1], [1, 0, 0, 1], [1, -2, 1, 1], [1, 2, -1, 1], [1, 2, 1, -1], [1, 2, 1, 0, 1]]) {
+  for (const args of [[-1, 2, 1, 1], [1, 0, 0, 1], [1, -2, 1, 1], [1, 2, -1, 1], [1, 2, 1, -1], [1, 2, 1, 0, 1, 2]]) {
     const invalid = call({xml: doc(op('periodic-test', ...args.map(f)))});
     assert.equal(invalid.code, 'invalid', JSON.stringify({args, invalid}));
   }
@@ -169,6 +169,70 @@ test('instantaneous periodic tests follow independent enumerated schedules', asy
   await mkdir('_build/reports', {recursive:true});
   await writeFile('_build/reports/periodic-test-oracle.json',
     JSON.stringify({comparisons, method:'enumerated test schedules', expected, passed:true}, null, 2));
+});
+
+test('periodic tests with finite repair agree with a three-state Poisson oracle', async () => {
+  function reference(rate, repair, interval, first, time) {
+    const jumpRate = rate + repair;
+    function advance(initial, duration) {
+      if (!jumpRate || !duration) return initial;
+      let state = initial;
+      let weight = Math.exp(-jumpRate * duration);
+      const mixture = state.map(p => p * weight);
+      for (let jump = 1; jump <= 100; jump++) {
+        const [working, failed, repairing] = state;
+        state = [
+          working * (1 - rate / jumpRate) + repairing * repair / jumpRate,
+          failed + working * rate / jumpRate,
+          repairing * (1 - repair / jumpRate),
+        ];
+        weight *= jumpRate * duration / jump;
+        for (let index = 0; index < 3; index++) mixture[index] += weight * state[index];
+      }
+      return mixture;
+    }
+    let state = [1, 0, 0];
+    let previous = 0;
+    for (let next = first; next <= time; next += interval) {
+      const [working, failed, repairing] = advance(state, next - previous);
+      state = [working, 0, failed + repairing];
+      previous = next;
+    }
+    const [, failed, repairing] = advance(state, time - previous);
+    return failed + repairing;
+  }
+  const expression = (...args) => op('periodic-test', ...args.map(f));
+  let comparisons = 0;
+  for (const rate of [0, .01, .5]) {
+    for (const repair of [0, .01, .5, 1.25]) {
+      for (const interval of [.5, 2, 4]) {
+        for (const first of [0, 1.25, 6]) {
+          for (const time of [0, .25, 1.25, 1.5, 4, 6, 8, 14.25]) {
+            close(probability(expression(rate, repair, interval, first, time)),
+              reference(rate, repair, interval, first, time));
+            comparisons++;
+          }
+        }
+      }
+    }
+  }
+  const long = probability(expression(1e-20, 1e-20, 1, 0, 1e14));
+  assert(Math.abs(long - 1e-6) < 2e-12, `lost small probabilities over repeated cycles: ${long}`);
+  close(probability(expression(.01, 1e308, 1e3, 25, 100)), -Math.expm1(-.75));
+  const invalid = call({xml: doc(expression(1, -1, 2, 0, 2))});
+  assert.equal(invalid.code, 'invalid');
+  const limit = call({xml: doc(expression(.1, .1, 1, 0, 1e16))});
+  assert.equal(limit.code, 'limit');
+  const xml = await readFile('examples/mef/periodic-repair.xml', 'utf8');
+  const expected = reference(.005, .2, 24, 12, 66);
+  const analyzed = call({xml});
+  close(analyzed.result.probability, expected);
+  const exported = call({xml, command:'mef_export'});
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+  assert.deepEqual(call({xml: exported.result}), analyzed);
+  await mkdir('_build/reports', {recursive:true});
+  await writeFile('_build/reports/periodic-repair-oracle.json',
+    JSON.stringify({comparisons, method:'three-state Poisson uniformization', expected, passed:true}, null, 2));
 });
 
 test('invalid operations, dead-branch syntax, cycles, units and intermediate overflow are rejected', () => {

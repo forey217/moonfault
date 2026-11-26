@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opsa-mef name="RepairableValve">
+  <define-fault-tree name="Isolation">
+    <define-gate name="unavailable">
+      <basic-event name="valve-unavailable"/>
+    </define-gate>
+  </define-fault-tree>
+  <model-data>
+    <define-basic-event name="valve-unavailable">
+      <label>Unavailability with exponential repair after an instantaneous test</label>
+      <periodic-test>
+        <float value="0.005"/>
+        <float value="0.2"/>
+        <int value="24"/>
+        <int value="12"/>
+        <int value="66"/>
+      </periodic-test>
+    </define-basic-event>
+  </model-data>
+</opsa-mef>

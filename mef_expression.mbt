@@ -85,7 +85,8 @@ fn expression_arity(n : XmlNode) -> Unit raise FaultError {
     "pow" | "mod" | "eq" | "df" | "lt" | "gt" | "leq" | "geq" | "exponential" =>
       (2, 2)
     "ite" => (3, 3)
-    "GLM" | "Weibull" | "periodic-test" => (4, 4)
+    "GLM" | "Weibull" => (4, 4)
+    "periodic-test" => (4, 5)
     "add" | "sub" | "mul" | "div" | "min" | "max" | "mean" | "and" | "or" =>
       (2, 20000)
     _ => raise n.error("unsupported MEF expression " + n.tag)
@@ -285,8 +286,8 @@ fn MefTable::expression(
             0.0
           }
         }
-        "exponential" | "GLM" | "Weibull" | "periodic-test" =>
-          lifetime_probability(n, xs)
+        "exponential" | "GLM" | "Weibull" => lifetime_probability(n, xs)
+        "periodic-test" => periodic_test_probability(n, xs)
         "mean" => {
           // Scale first: mean(1e308,1e308) is finite despite the naive sum.
           let mut scale = 0.0
@@ -367,29 +368,6 @@ fn lifetime_probability(
         let changed = -@math.expm1(-exposure)
         gamma * @math.exp(-exposure) + equilibrium * changed
       }
-    }
-    "periodic-test" => {
-      let rate = xs[0]
-      let interval = xs[1]
-      let first_test = xs[2]
-      let time = xs[3]
-      guard rate >= 0.0 && interval > 0.0 && first_test >= 0.0 && time >= 0.0 else {
-        raise n.error(
-          "periodic-test needs a positive interval and nonnegative rate/times",
-        )
-      }
-      let age = if time < first_test {
-        time
-      } else {
-        // Reduce before subtraction so a large mission time cannot erase the test offset.
-        let difference = time % interval - first_test % interval
-        if difference < 0.0 {
-          difference + interval
-        } else {
-          difference
-        }
-      }
-      -@math.expm1(-(rate * age))
     }
     _ => {
       let scale = xs[0]

@@ -30,6 +30,17 @@ test "MEF periodic tests reset on the schedule and preserve a small test offset"
 }
 
 ///|
+test "MEF periodic tests keep detected failures unavailable until exponential repair" {
+  let expression = "<periodic-test><float value=\"0.01\"/><float value=\"0.2\"/><int value=\"20\"/><int value=\"10\"/><system-mission-time/></periodic-test>"
+  let first = expression_test_probability(expression, mission_hours=10.0)
+  assert_true((first - (1.0 - @math.exp(-0.1))).abs() < 1.0e-14)
+  let after_repair = expression_test_probability(expression, mission_hours=15.0)
+  let available = @math.exp(-0.15) +
+    first * 0.2 / 0.19 * (@math.exp(-0.05) - @math.exp(-1.0))
+  assert_true((after_repair - (1.0 - available)).abs() < 1.0e-14)
+}
+
+///|
 test "MEF stable time distributions and Boolean condition across backends" {
   let p = expression_test_probability(
     "<exponential><float value=\"1e-20\"/><int value=\"1\"/></exponential>",
