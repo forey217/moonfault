@@ -1,0 +1,28 @@
+<opsa-mef>
+  <define-fault-tree name="storage">
+    <define-gate name="outage"><and><basic-event name="east"/><basic-event name="west"/></and></define-gate>
+  </define-fault-tree>
+  <define-CCF-group name="power" model="beta-factor">
+    <members><basic-event name="east"/><basic-event name="west"/></members>
+    <distribution><float value="0.1"/></distribution>
+    <factor level="2"><float value="0.2"/></factor>
+  </define-CCF-group>
+  <define-event-tree name="request">
+    <define-functional-event name="read"/>
+    <define-sequence name="served"/>
+    <define-sequence name="lost"/>
+    <define-branch name="offline">
+      <collect-formula><gate name="outage"/></collect-formula>
+      <sequence name="lost"/>
+    </define-branch>
+    <initial-state>
+      <fork functional-event="read">
+        <path state="ok">
+          <collect-formula><not><gate name="outage"/></not></collect-formula>
+          <sequence name="served"/>
+        </path>
+        <path state="failed"><branch name="offline"/></path>
+      </fork>
+    </initial-state>
+  </define-event-tree>
+</opsa-mef>

@@ -29,6 +29,7 @@ pub struct MefDocument {
   priv houses : Array[HouseEvent]
   priv gates : Array[FormulaGate]
   priv tops : Array[String]
+  priv paths : Array[SequencePath]
 }
 
 ///|
@@ -377,8 +378,22 @@ fn read_mef(
     implicit_basics: Map([]),
     mission_hours,
   }
+  let groups : Array[XmlNode] = []
+  let trees : Array[XmlNode] = []
+  let rules : Map[String, XmlNode] = Map([])
   for node in xml.content() {
     match node.tag {
+      "define-CCF-group" => groups.push(node)
+      "define-event-tree" => trees.push(node)
+      "define-rule" => {
+        node.allow_attributes(["name"])
+        let key = node.require("name")
+        validate_mef_name(key)
+        guard !rules.contains(key) && !node.content().is_empty() else {
+          raise node.error("empty or duplicate rule")
+        }
+        rules[key] = node
+      }
       "model-data" => {
         node.allow_attributes([])
         t.collect(node.content(), "", true, "model-data")
@@ -454,21 +469,34 @@ fn read_mef(
         }
     }
   }
+  let paths = parse_paths(t, trees, rules)
+  let tops = gates.filter(g => !refs.contains(g.id)).map(g => g.id)
+  expand_groups(groups, t, basics, gates)
+  let generated = gates.map(g => g.id)
   for id, _ in t.implicit_basics {
+    if generated.contains(id) {
+      continue
+    }
     basics.push({ id, probability: None, })
   }
-  guard !gates.is_empty() else { raise xml.error("no defined static gates") }
+  guard !gates.is_empty() || !paths.is_empty() else {
+    raise xml.error("no defined gates or paths")
+  }
   // A placeholder is used only to validate topology, never as a numerical result.
   let check_events = basics.map(b => Event::{
     id: b.id,
     probability: b.probability.unwrap_or(0.0),
   })
-  ignore(
-    compile_logic({ events: check_events, houses, gates, top: gates[0].id, }, []),
-  )
-  let tops = gates.filter(g => !refs.contains(g.id)).map(g => g.id)
+  if !gates.is_empty() {
+    ignore(
+      compile_logic(
+        { events: check_events, houses, gates, top: gates[0].id, },
+        [],
+      ),
+    )
+  }
   tops.sort()
-  { xml, basics, houses, gates, tops, }
+  { xml, basics, houses, gates, tops, paths, }
 }
 
 ///|

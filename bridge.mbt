@@ -179,6 +179,9 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
       if command == "mef_export" {
         return Json::string(doc.to_xml())
       }
+      if command == "sequences" {
+        return doc.sequences(prob_map(o.get("probabilities").unwrap_or(jo([]))))
+      }
       if command == "mef_inspect" {
         return jo([
           ("top_events", @json.to_json(doc.top_events())),
