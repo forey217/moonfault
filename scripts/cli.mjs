@@ -7,6 +7,7 @@ const usage = `MoonFault:
   node scripts/cli.mjs mef-primes <model.xml|-> [--top Tree.Gate] [--out result.json]
   node scripts/cli.mjs mef-inspect <model.xml|-> [--mission-hours N] [--out result.json]
   node scripts/cli.mjs mef-export <model.xml|request.json> [--mission-hours N] [--out model.xml]
+  node scripts/cli.mjs mef-sequences|mef-products|mef-measure|report-read <file.xml|-> [--out path]
   MEF file commands accept repeated --include <path> relative to the entry file.`;
 const argv = process.argv.slice(2);
 if (argv.includes('--help')) {
@@ -14,6 +15,7 @@ if (argv.includes('--help')) {
   process.exit(0);
 }
 const mefCommands = new Map([
+  ['mef-sequences','sequences'], ['mef-products','products'], ['mef-measure','measure'], ['report-read','report_read'],
   ['mef-analyze', 'analyze'],
   ['mef-inspect', 'mef_inspect'],
   ['mef-export', 'mef_export'],
@@ -37,8 +39,8 @@ while (argv.length) {
     continue;
   }
   const allowed = key === '--out' ||
-    (key === '--top' && (command === 'mef-analyze' || command === 'mef-primes')) ||
-    (key === '--probabilities' && command === 'mef-analyze') ||
+    (key === '--top' && (['mef-analyze','mef-primes','mef-products','mef-measure'].includes(command))) ||
+    (key === '--probabilities' && ['mef-analyze','mef-sequences','mef-measure'].includes(command)) ||
     (key === '--mission-hours' && command && command !== 'mef-primes');
   if (!value || options.has(key) || !allowed) {
     console.error(usage); process.exit(64);
@@ -98,9 +100,10 @@ try {
     });
   }
   const result = JSON.parse(run_json(request));
-  const output = command === 'mef-export' && result.ok ? result.result : JSON.stringify(result, null, 2) + '\n';
-  if (options.has('--out') && (command !== 'mef-export' || result.ok)) await writeFile(options.get('--out'), output, { encoding: 'utf8', flag: 'wx' });
-  else if (command === 'mef-export' && !result.ok) process.stderr.write(output);
+  const xmlOut = ['mef-export','mef-products','mef-measure','report-read'].includes(command);
+  const output = xmlOut && result.ok ? result.result : JSON.stringify(result, null, 2) + '\n';
+  if (options.has('--out') && (!xmlOut || result.ok)) await writeFile(options.get('--out'), output, { encoding: 'utf8', flag: 'wx' });
+  else if (xmlOut && !result.ok) process.stderr.write(output);
   else process.stdout.write(output);
   if (!result.ok) process.exitCode = 2;
 } catch (error) { console.error(error.message); process.exitCode = 1; }

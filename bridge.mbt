@@ -165,6 +165,23 @@ fn request_mef(
 ///|
 fn run_request(o : Map[String, Json]) -> Json raise FaultError {
   let command = txt(o.get("command").unwrap_or(Json::string("analyze")))
+  if command == "report_read" {
+    return Json::string(normalize_report(txt(required(o, "xml"))))
+  }
+  if command == "curve" {
+    let times : Array[Double] = []
+    for h in arr(required(o, "hours")) {
+      guard h is Number(v, ..) else { raise Invalid("expected hours") }
+      times.push(v)
+    }
+    return Json::string(
+      mission_curve(
+        txt(required(o, "xml")),
+        txt(o.get("top").unwrap_or(Json::string(""))),
+        times,
+      ),
+    )
+  }
   let order = arr(o.get("order").unwrap_or(Json::array([]))).map(txt)
   let tree = match o.get("xml") {
     Some(source) => {
@@ -174,7 +191,8 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
       let doc = request_mef(
         o,
         txt(source),
-        evaluate_probabilities=command != "prime_implicants",
+        evaluate_probabilities=command != "prime_implicants" &&
+          command != "products",
       )
       if command == "mef_export" {
         return Json::string(doc.to_xml())
@@ -190,7 +208,7 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
       }
       let top = txt(o.get("top").unwrap_or(Json::string("")))
       let probabilities = prob_map(o.get("probabilities").unwrap_or(jo([])))
-      if command == "prime_implicants" {
+      if command == "prime_implicants" || command == "products" {
         doc.validate_probabilities(probabilities)
         doc.compile_qualitative(top, order)
       } else {
@@ -227,6 +245,8 @@ fn run_request(o : Map[String, Json]) -> Json raise FaultError {
     .unwrap_or(o.get("max_cut_sets").unwrap_or(jn(5000))),
   )
   match command {
+    "products" => Json::string(tree.product_report(budget))
+    "measure" => Json::string(tree.measure_report())
     "analyze" => tree.logic_report(overrides, forced, budget)
     "prime_implicants" => @json.to_json(tree.prime_implicants(budget))
     "importance" =>

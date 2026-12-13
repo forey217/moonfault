@@ -18,6 +18,10 @@ pub fn import_mef_at(String, Double) -> MefDocument raise FaultError
 
 pub fn import_mef_files(String, Map[String, String], mission_hours? : Double) -> MefDocument raise FaultError
 
+pub fn mission_curve(String, String, Array[Double]) -> String raise FaultError
+
+pub fn normalize_report(String) -> String raise FaultError
+
 pub fn run_json(String) -> String
 
 // Errors
@@ -136,6 +140,7 @@ pub struct MefDocument {
 pub fn MefDocument::compile(Self, String, Map[String, Double], Array[String]) -> Tree raise FaultError
 pub fn MefDocument::missing_probabilities(Self) -> Array[String]
 pub fn MefDocument::prime_implicants(Self, String, Array[String], Int) -> Array[Array[Literal]] raise FaultError
+pub fn MefDocument::sequences(Self, Map[String, Double]) -> Json raise FaultError
 pub fn MefDocument::to_xml(Self) -> String raise FaultError
 pub fn MefDocument::top_events(Self) -> Array[String]
 
@@ -171,9 +176,11 @@ pub struct Tree {
 }
 pub fn Tree::analyze(Self, Map[String, Double], Map[String, Bool], Int) -> Analysis raise FaultError
 pub fn Tree::importance(Self, Map[String, Double], Map[String, Bool]) -> Array[Importance] raise FaultError
+pub fn Tree::measure_report(Self) -> String raise FaultError
 pub fn Tree::minimal_cut_sets(Self, Int) -> Array[Array[String]] raise FaultError
 pub fn Tree::prime_implicants(Self, Int) -> Array[Array[Literal]] raise FaultError
 pub fn Tree::probability(Self, Map[String, Double], Map[String, Bool]) -> Double raise FaultError
+pub fn Tree::product_report(Self, Int) -> String raise FaultError
 pub fn Tree::risk_importance(Self, Map[String, Double], Map[String, Bool]) -> Array[RiskImportance] raise FaultError
 
 // Type aliases

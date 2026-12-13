@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {run_json} from '../_build/host/engine.mjs'
+const source=readFileSync('examples/exchange/replicas.xml','utf8')
+function request(command,xml=source,more={}){return JSON.parse(run_json(JSON.stringify({command,xml,...more})))}
+function get(...args){const r=request(...args);assert.ok(r.ok,JSON.stringify(r));return r.result}
+function near(p,q){assert.ok(Math.abs(p-q)<1e-12, p+' vs '+q)}
+test('shared shock, reimport, explicitly conditioned paths and report agree',()=>{
+ const xml=get('mef_export')
+ const [a,b]=get('sequences',xml)
+ assert.deepEqual(b.states,['read=failed'])
+ near(a.probability+b.probability,1)
+ near(b.probability,.02+.98*.08**2)
+ near(get('probability',xml),b.probability)
+ const cond='<collect-formula><gate name="outage"/></collect-formula>'
+ near(get('sequences',xml.replace(cond,cond+cond))[1].probability,b.probability)
+ for (const cmd of ['measure','products','curve']){
+  const report=get(cmd,xml,{hours:[1,2]})
+  assert.equal(get('report_read',report),report)
+  if(cmd==='products') assert.match(report,/products="2"/)
+  if(cmd==='curve') assert.equal(report.match(/<point /g).length,2)
+ }
+})
+test('standalone branching with blocks and an explicit sequence weight',()=>{
+ const model='<opsa-mef><define-rule name="half"><block><collect-expression><float value="0.5"/></collect-expression></block></define-rule><define-event-tree name="A"><define-sequence name="end"><rule name="half"/></define-sequence><initial-state><rule name="half"/><sequence name="end"/></initial-state></define-event-tree></opsa-mef>'
+ near(get('sequences',model)[0].probability,.25)
+})
+test('bad paths, conflicts and malformed reports fail explicitly',()=>{
+ for(const xml of [source.replace('state="ok"','state="failed"'),source.replace('name="west"/></members>','name="east"/></members>'),source.replace('value="0.2"','value="2"'),source.replace('functional-event="read"','functional-event="oops"'),source.replace('<sequence name="lost"/>','<branch name="offline"/>')])assert.equal(request('sequences',xml).ok,false)
+ for(const xml of ['<measure><mean value="NaN"/></measure>','<curve><point X="1"/></curve>','<sum-of-products products="2"/>','<measure><confidence-range percentage="95" lower-bound="1" upper-bound="0"/></measure>'])assert.equal(request('report_read',xml).ok,false)
+})
