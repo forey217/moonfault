@@ -1,8 +1,8 @@
 # MoonFault
 
-MoonBit 原生静态故障树分析与 Open-PSA MEF 交换库。多个分支引用同一个事件时使用同一个随机变量，避免把共享电源等共同原因误算成独立故障。
+MoonBit 原生故障树与事件路径分析与 Open-PSA MEF 交换库。多个分支引用同一个事件时使用同一个随机变量，避免把共享电源等共同原因误算成独立故障。
 
-最新发布版为 `forey217/moonfault@0.3.0`。开发分支已支持任务时长、时间和失效率单位换算、根级多文件导入、隐式基础事件、无概率数据的定性分析和两种简化的周期检测。项目的最终交付目标涵盖完整 MEF 2.0 结构、语义及结果交换。当前实现范围见[静态 MEF 支持表](docs/mef-profile.md)，待交付事项见[实现与验收计划](docs/mef-roadmap.md)。
+0.4.0 将共因失效、故障树、事件树路径和结果报告串联。先看[示例与支持边界](docs/exchange.md)，再看[基础表达式与作用域](docs/mef-profile.md)。本版没有通过完整 MEF 2.0 一致性认证。
 
 - 定量分析：ROBDD 顶事件概率、状态干预、Birnbaum、Fussell–Vesely（风险下降定义）、RAW、RRW 和单列的 SCRAM DIF。零分母与浮点溢出有明确状态。
 - 定性分析：支持 AND、OR、NOT、XOR、IFF、蕴含、NAND/NOR、投票和基数门。完整素蕴含项保留事件正常与故障两种文字，并包含不直接出现在 BDD 路径上的共识项。单调模型继续提供普通最小割集。
@@ -38,9 +38,9 @@ node scripts/cli.mjs mef-analyze examples/mef/periodic-repair.xml
 
 ## 安装与范围
 
-`moon add forey217/moonfault@0.3.0`，在 `moon.pkg` 导入 `forey217/moonfault`。见[独立消费者](examples/consumer/consumer.mbt)、[分析契约](docs/contract.md)、[MEF 范围](docs/mef-profile.md)、[JSON 与 CLI](docs/json-api.md)、[验证说明](docs/verification.md)。
+`moon add forey217/moonfault@0.4.0`，在 `moon.pkg` 导入 `forey217/moonfault`。见[独立消费者](examples/consumer/consumer.mbt)、[分析契约](docs/contract.md)、[MEF 范围](docs/mef-profile.md)、[JSON 与 CLI](docs/json-api.md)、[验证说明](docs/verification.md)。
 
-当前分析以单个时间点、独立基础事件和静态 Boolean DAG 为范围。事件树、任务阶段、完整的表达式量纲检查、随机采样、十一参数周期检测、共因失效组和替换规则仍在计划中。概率使用 binary64，“精确”指未用罕见事件截断或抽样。
+概率使用 binary64。独立的是展开后的基础冲击变量，同一冲击可以同时影响多个成员。当前范围和未支持的指令见[交换说明](docs/exchange.md)。
 
 分析代码采用 [MIT 许可证](LICENSE)。XML 解析复用 Apache-2.0 的 [Milky2018/xml](https://mooncakes.io/docs/Milky2018/xml@0.5.0)。
 

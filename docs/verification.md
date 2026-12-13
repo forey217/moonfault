@@ -1,3 +1,5 @@
+> **0.4.0** 事件路径、共因失效与报告的交付范围和复现命令见[交换说明](exchange.md)。下文保留早期静态接口或历史计划，不能当作当前全量支持声明。
+
 # Verification
 
 MoonBit `0.10.15+943464bfa`, Moon `0.1.20261012` and Node.js 24. The workspace contains 27 MoonBit tests, including three published-package consumer tests. CI checks JS, Wasm GC, Wasm and Linux native. The 28 Node test groups include 240 seeded coherent DAGs and all 256 three-variable Boolean functions. The signed reference examines 6,912 ternary cubes for sufficiency and deletion minimality and compares 768 risk rows against complete assignment summation. It also checks consensus terms, bit 63, zero denominators, negative importance, resource budgets and MEF validity and round trips.

@@ -1,3 +1,5 @@
+> **0.4.0** 事件路径、共因失效与报告的交付范围和复现命令见[交换说明](exchange.md)。下文保留早期静态接口或历史计划，不能当作当前全量支持声明。
+
 # Open-PSA MEF 2.0 static profile
 
 This document describes the repository's static MEF profile. The published **0.3.0** package covers single-file analysis with explicit scalar expressions. The development snapshot adds the mission-time, unit and include behavior below. Full MEF 2.0 remains the target of the [implementation and acceptance plan](mef-roadmap.md).
