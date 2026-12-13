@@ -182,7 +182,12 @@ fn expand_groups(
         !t.public_names.contains(key) else {
         raise group.error("generated name collision")
       }
-      let p = q * (weights[k] / denom) / combinations(n - 1, k - 1)
+      // Phi specifies per-subset factors directly (SCRAM PhiFactorModel).
+      let p = if model == "phi-factor" {
+        q * weights[k]
+      } else {
+        q * (weights[k] / denom) / combinations(n - 1, k - 1)
+      }
       basics.push({ id: key, probability: Some(p), })
       for i = 0; i < n; i = i + 1 {
         if (mask & (1 << i)) != 0 {

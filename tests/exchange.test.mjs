@@ -2,6 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {run_json} from '../_build/host/engine.mjs'
+test('three members: each phi pair gets Q * phi2; MGL divides across pairs',()=>{
+ const three=source.replace('</members>','<basic-event name="third"/></members>')
+ function run(model,factors){
+  const fs='<factors>'+factors.map(f=>'<factor><float value="'+f+'"/></factor>').join('')+'</factors>'
+  const xml=three.replace('beta-factor',model).replace(/<factor .*?<\/factor>/,fs)
+  return get('probability',xml)
+ }
+ // At level two, only the shared pair or both other pairs can cause the outage.
+ near(run('phi-factor',[0,1,0]),.1+.9*.1*.1)
+ for(const p of [run('alpha-factor',[0,1,0]),run('MGL',[1,0])])near(p,.05+.95*.05*.05)
+ near(run('beta-factor',[1]),.1)
+})
 const source=readFileSync('examples/exchange/replicas.xml','utf8')
 function request(command,xml=source,more={}){return JSON.parse(run_json(JSON.stringify({command,xml,...more})))}
 function get(...args){const r=request(...args);assert.ok(r.ok,JSON.stringify(r));return r.result}
