@@ -1,5 +1,7 @@
 ///|
 priv struct SequencePath {
+  origin : String
+  quantified : Bool
   tree : String
   sequence : String
   states : Array[String]
@@ -9,6 +11,9 @@ priv struct SequencePath {
 
 ///|
 priv struct PathWalker {
+  mut origin : String
+  mut trail : Array[String]
+  mut collects : Int32
   table : MefTable
   name : String
   sequences : Map[String, XmlNode]
@@ -35,6 +40,7 @@ fn PathWalker::collect_items(
     match node.tag {
       "collect-expression" => {
         node.allow_attributes([])
+        self.collects += 1
         weight = weight * node.scalar(self.table)
       }
       "collect-formula" => {
@@ -43,6 +49,18 @@ fn PathWalker::collect_items(
           raise node.error("expected one formula, at most 64 per path")
         }
         conditions.push(self.table.formula(node.children[0], "", Map([])))
+      }
+      "if" => {
+        node.allow_attributes([])
+        let c = node.children
+        guard c.length() == 2 || c.length() == 3 else {
+          raise node.error("expected if test and one or two instructions")
+        }
+        let chosen = if self.matches(c[0]) { 1 } else { 2 }
+        if chosen < c.length() {
+          weight = weight *
+            self.collect_items([c[chosen]], conditions, depth + 1)
+        }
       }
       "block" => {
         node.allow_attributes([])
@@ -76,6 +94,7 @@ fn PathWalker::walk(
   guard depth <= 64 && self.paths.length() < 1024 && self.steps <= 10000 else {
     raise Limit("event path budget or recursive branch")
   }
+  self.trail = states
   let nodes = node.content()
   guard nodes.pop() is Some(end) else {
     raise node.error("missing event branch terminal")
@@ -93,7 +112,9 @@ fn PathWalker::walk(
         raise end.error("invalid functional event order or empty fork")
       }
       let seen : Map[String, Bool] = Map([])
+      let baseline = self.collects
       for path in end.children {
+        self.collects = baseline
         path.allow_attributes(["state"])
         let state = path.require("state")
         validate_mef_name(state)
@@ -122,6 +143,8 @@ fn PathWalker::walk(
       let p = weight * self.collect_items(s.content(), conditions, 0)
       self.paths.push({
         tree: self.name,
+        origin: self.origin,
+        quantified: !conditions.is_empty() || self.collects > 0,
         sequence,
         states,
         weight: p,
@@ -137,6 +160,7 @@ fn parse_paths(
   t : MefTable,
   trees : Array[XmlNode],
   rules : Map[String, XmlNode],
+  origins : Map[String, XmlNode],
 ) -> Array[SequencePath] raise FaultError {
   let paths : Array[SequencePath] = []
   let seen : Map[String, Bool] = Map([])
@@ -148,6 +172,9 @@ fn parse_paths(
     seen[name] = true
     let w : PathWalker = {
       table: t,
+      origin: "",
+      collects: 0,
+      trail: [],
       name,
       sequences: Map([]),
       branches: Map([]),
@@ -173,13 +200,88 @@ fn parse_paths(
         _ => raise d.error("invalid or duplicate event tree definition")
       }
     }
-    w.walk(initial, [], [], -1, 1.0, 0)
+    let mut linked = false
+    for id, o in origins {
+      if o.get("event-tree").unwrap_or(id) != name {
+        continue
+      }
+      linked = true
+      w.origin = id
+      w.collects = 0
+      let args = o.content()
+      let conditions : Array[Formula] = []
+      let mut weight = 1.0
+      guard args.length() <= 1 else {
+        raise o.error("at most one initiating item")
+      }
+      if !args.is_empty() {
+        match args[0].tag {
+          "gate" | "basic-event" =>
+            conditions.push(t.formula(args[0], "", Map([])))
+          "parameter" => {
+            t.check_expression(args[0], "", Map([]), Map([]), 0)
+            weight = t.expression(args[0], "", Map([]), Map([]), 0)
+            valid_probability(weight)
+            w.collects = 1
+          }
+          _ => raise o.error("unsupported initiating item")
+        }
+      }
+      w.walk(initial, conditions, [], -1, weight, 0)
+    }
+    if !linked {
+      w.walk(initial, [], [], -1, 1.0, 0)
+    }
+  }
+  for id, o in origins {
+    guard seen.contains(o.get("event-tree").unwrap_or(id)) else {
+      raise o.error("unresolved event tree")
+    }
   }
   paths
 }
 
 ///|
-/// Evaluate explicit collects, conditional on entry to each event tree.
+fn PathWalker::matches(self : PathWalker, n : XmlNode) -> Bool raise FaultError {
+  n.structural()
+  match n.tag {
+    "test-initiating-event" => {
+      n.leaf(["name"])
+      n.require("name") == self.origin
+    }
+    "test-functional-event" => {
+      n.leaf(["name", "state"])
+      let id = n.require("name")
+      guard self.columns.contains(id) else {
+        raise n.error("unknown functional event")
+      }
+      self.trail.contains(id + "=" + n.require("state"))
+    }
+    "and" | "or" => {
+      n.allow_attributes([])
+      guard n.children.length() >= 2 else {
+        raise n.error("expected multiple predicates")
+      }
+      let mut result = n.tag == "and"
+      for c in n.children {
+        let v = self.matches(c)
+        result = if n.tag == "and" { result && v } else { result || v }
+      }
+      result
+    }
+    "not" => {
+      n.allow_attributes([])
+      guard n.children.length() == 1 else {
+        raise n.error("expected one predicate")
+      }
+      !self.matches(n.children[0])
+    }
+    _ => raise n.error("unsupported event predicate")
+  }
+}
+
+///|
+/// Evaluate explicit collects, including any initiating item.
 pub fn MefDocument::sequences(
   self : MefDocument,
   probabilities : Map[String, Double],
@@ -210,7 +312,22 @@ pub fn MefDocument::sequences(
         ("tree", Json::string(path.tree)),
         ("sequence", Json::string(path.sequence)),
         ("states", @json.to_json(path.states)),
-        ("probability", Json::number(p)),
+        (
+          "initiating_event",
+          if path.origin == "" {
+            Json::null()
+          } else {
+            Json::string(path.origin)
+          },
+        ),
+        (
+          "probability",
+          if path.quantified {
+            Json::number(p)
+          } else {
+            Json::null()
+          },
+        ),
       ]),
     )
   }

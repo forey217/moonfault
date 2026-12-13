@@ -380,11 +380,21 @@ fn read_mef(
   }
   let groups : Array[XmlNode] = []
   let trees : Array[XmlNode] = []
+  let origins : Map[String, XmlNode] = Map([])
   let rules : Map[String, XmlNode] = Map([])
   for node in xml.content() {
     match node.tag {
       "define-CCF-group" => groups.push(node)
       "define-event-tree" => trees.push(node)
+      "define-initiating-event" => {
+        node.allow_attributes(["name", "event-tree"])
+        let id = node.require("name")
+        validate_mef_name(id)
+        guard !origins.contains(id) else {
+          raise node.error("duplicate initiating event")
+        }
+        origins[id] = node
+      }
       "define-rule" => {
         node.allow_attributes(["name"])
         let key = node.require("name")
@@ -469,7 +479,7 @@ fn read_mef(
         }
     }
   }
-  let paths = parse_paths(t, trees, rules)
+  let paths = parse_paths(t, trees, rules, origins)
   let tops = gates.filter(g => !refs.contains(g.id)).map(g => g.id)
   expand_groups(groups, t, basics, gates)
   let generated = gates.map(g => g.id)

@@ -14,6 +14,19 @@ test('three members: each phi pair gets Q * phi2; MGL divides across pairs',()=>
  for(const p of [run('alpha-factor',[0,1,0]),run('MGL',[1,0])])near(p,.05+.95*.05*.05)
  near(run('beta-factor',[1]),.1)
 })
+test('initiators are scoped, shared events stay correlated, branches without data stay unknown',()=>{
+ const start='<define-initiating-event name="down" event-tree="request"><gate name="outage"/></define-initiating-event>'
+ const xml=source.replace('<opsa-mef>','<opsa-mef>'+start)
+ const paths=get('sequences',xml)
+ near(paths[0].probability,0)
+ near(paths[1].probability,.026272)
+ assert.equal(paths[1].initiating_event,'down')
+ const conditional='<if><and><test-initiating-event name="down"/><test-functional-event name="read" state="failed"/></and><collect-expression><float value="0.5"/></collect-expression></if>'
+ near(get('sequences',xml.replace('<sequence name="lost"/>',conditional+'<sequence name="lost"/>'))[1].probability,.013136)
+ const bare=source.replace(/<collect-formula>.*?<\/collect-formula>/,'')
+ assert.equal(get('sequences',bare)[1].probability,null)
+ assert.equal(request('sequences',xml.replace('event-tree="request"','event-tree="absent"')).ok,false)
+})
 const source=readFileSync('examples/exchange/replicas.xml','utf8')
 function request(command,xml=source,more={}){return JSON.parse(run_json(JSON.stringify({command,xml,...more})))}
 function get(...args){const r=request(...args);assert.ok(r.ok,JSON.stringify(r));return r.result}
